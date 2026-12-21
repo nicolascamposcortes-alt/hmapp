@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Honey Miel</title>
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="apple-touch-icon" href="icon-180.png?v=2">
+<link rel="icon" type="image/png" href="icon-32.png?v=2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Honey Miel">
@@ -31,8 +32,8 @@ button{cursor:pointer}
 .scroll{overflow-x:auto}
 header{background:var(--honey);color:var(--brown);padding-top:env(safe-area-inset-top)}
 .top{max-width:1180px;margin:auto;padding:14px 18px;display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
-@media(max-width:600px){.top .brand{flex:1 1 calc(100% - 60px)}.top .btn.s{padding:6px 10px;font-size:13px;flex:1}.gst{flex-basis:100%;order:9}.xl{display:none}}
-.logo{width:38px;height:38px;flex:none}
+@media(max-width:600px){.top .brand{flex:1 1 calc(100% - 76px)}.top .btn.s{padding:6px 10px;font-size:13px;flex:1}.gst{flex-basis:100%;order:9}.xl{display:none}}
+.logo{width:52px;height:52px;flex:none;margin:-6px 0}
 .brand{font-family:Outfit;font-weight:800;font-size:20px;flex:1}
 .brand small{display:block;font:500 13px "DM Sans";opacity:.75}
 main{max-width:1180px;margin:auto;padding:0 18px}
@@ -114,13 +115,13 @@ dialog::backdrop{background:#0008}
 </head>
 <body>
 <header><div class="top">
-<svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 36 11v18L20 38 4 29V11z" fill="#2a1a08"/><path d="M20 9 30 14.5v11L20 31 10 25.5v-11z" fill="#f5b400"/></svg>
+<img class="logo" src="logo.png" alt="">
 <div class="brand">Honey Miel<small id="fName">Ventas, clientes y stock</small></div>
 <span class="gst" id="gEst"></span><button class="btn s" id="bXls" type="button"><span class="xl">Exportar a </span>Excel</button><button class="btn s" id="bAj" type="button">Ajustes</button><button class="btn s" id="bSync" type="button" title="Traer los últimos datos de OneDrive">Actualizar</button><button class="btn s" id="bOut" type="button">Salir</button>
 </div></header>
 
 <div class="start" id="start"><div>
-<svg width="56" height="56" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 36 11v18L20 38 4 29V11z" fill="#2a1a08"/><path d="M20 9 30 14.5v11L20 31 10 25.5v-11z" fill="#f5b400"/></svg>
+<img src="logo.png" alt="Honey Miel" width="150" height="150" style="display:block;margin:0 auto 6px">
 <h1>Honey Miel</h1><p style="margin:-4px 0 8px;font-weight:700">Ventas, clientes, stock y gastos</p>
 <div id="stMsg"><p>Cargando…</p></div>
 <div id="stBtns"></div>
