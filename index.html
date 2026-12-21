@@ -167,12 +167,12 @@ dialog::backdrop{background:#0008}
 <button class="btn g s" type="button" id="vAdd" style="margin-top:10px">+ Agregar producto</button>
 <div class="f2">
 <div><label for="vDomi">Domiciliario</label><input id="vDomi" list="dlDomi" placeholder="Opcional"></div>
-<div><label for="vDomV">Costo domicilio</label><input id="vDomV" type="number" inputmode="numeric" min="0" step="500" placeholder="0"></div>
+<div><label for="vDomV">Costo domicilio</label><input id="vDomV" type="text" inputmode="numeric" class="money" placeholder="0"></div>
 </div>
 <div id="vPagoW"><label>¿Cómo quedó el pago?</label>
 <div class="seg" id="vEstado"><button type="button" data-e="pagado" aria-pressed="true">Pagado</button><button type="button" data-e="abono" aria-pressed="false">Abonó una parte</button><button type="button" data-e="pendiente" aria-pressed="false">Queda debiendo</button></div>
 <div class="f2">
-<div id="vAbonoW" hidden><label for="vAbono">Valor abonado</label><input id="vAbono" type="number" inputmode="numeric" min="0" step="500"></div>
+<div id="vAbonoW" hidden><label for="vAbono">Valor abonado</label><input id="vAbono" type="text" inputmode="numeric" class="money"></div>
 <div id="vMedioW"><label for="vMedio">Medio de pago</label><select id="vMedio"></select></div>
 </div></div>
 <div class="total"><span>Total</span><span id="vTotal">$0</span></div>
@@ -188,7 +188,7 @@ dialog::backdrop{background:#0008}
 <div><label for="sQ">Buscar</label><input id="sQ" type="search" placeholder="Cliente o producto"></div>
 </div>
 <p class="mute" id="sSum"></p>
-<table class="stack"><thead><tr><th>Fecha</th><th>Cliente</th><th>Productos</th><th class="n">Total</th><th class="n">Saldo</th></tr></thead><tbody id="sBody"></tbody></table>
+<table class="stack"><thead><tr><th>Fecha</th><th>Cliente</th><th>Productos</th><th class="n">Total</th><th class="n">Saldo</th><th></th></tr></thead><tbody id="sBody"></tbody></table>
 </section>
 
 <section id="clientes">
@@ -218,6 +218,9 @@ dialog::backdrop{background:#0008}
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const cop=n=>"$"+Math.round(+n||0).toLocaleString("es-CO");
+const miles=n=>Math.round(+n||0).toLocaleString("es-CO");
+const num=v=>+String(v||"").replace(/\D/g,"")||0;
+document.addEventListener("input",e=>{const t=e.target;if(t.classList?.contains("money")){const d=t.value.replace(/\D/g,"");t.value=d?(+d).toLocaleString("es-CO"):""}},true);
 const MESES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 const pad=n=>String(n).padStart(2,"0");
 const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
@@ -407,9 +410,9 @@ function itemRow(it={}){
   const w=document.createElement("div");w.className="item";
   w.innerHTML=`<div><select class="ip" aria-label="Producto">${opciones(it.p)}</select></div>
   <div><input class="iq" type="number" inputmode="numeric" min="1" value="${it.q||1}" aria-label="Cantidad"></div>
-  <div><input class="ipv" type="number" inputmode="numeric" min="0" step="500" value="${it.pv??""}" aria-label="Precio unitario" placeholder="Precio"></div>
+  <div><input class="ipv money" type="text" inputmode="numeric" value="${it.pv!=null?miles(it.pv):""}" aria-label="Precio unitario" placeholder="Precio"></div>
   <button type="button" class="x" aria-label="Quitar">✕</button><div class="stockw mute"></div>`;
-  w.querySelector(".ip").addEventListener("change",e=>{const p=prod(e.target.value);w.querySelector(".ipv").value=p?p.pv:"";calc()});
+  w.querySelector(".ip").addEventListener("change",e=>{const p=prod(e.target.value);w.querySelector(".ipv").value=p?miles(p.pv):"";calc()});
   w.querySelector(".x").addEventListener("click",()=>{w.remove();if(!$("vItems").children.length)$("vItems").append(itemRow());calc()});
   w.addEventListener("input",calc);
   return w;
@@ -424,10 +427,10 @@ let tipoAnt=null;
 function ajustarTipo(){
   const t=tipoVenta();if(t===tipoAnt)return;tipoAnt=t;
   for(const w of $("vItems").children){const s=w.querySelector(".ip");let p=prod(s.value);const q=equiv(p,t);
-    if(q&&q!==p){s.innerHTML=opciones(q.id);w.querySelector(".ipv").value=q.pv}else s.innerHTML=opciones(s.value)}
+    if(q&&q!==p){s.innerHTML=opciones(q.id);w.querySelector(".ipv").value=miles(q.pv)}else s.innerHTML=opciones(s.value)}
   calc();
 }
-function leerItems(){return[...$("vItems").children].map(w=>({p:w.querySelector(".ip").value,q:+w.querySelector(".iq").value||0,pv:+w.querySelector(".ipv").value||0,w})).filter(x=>x.p)}
+function leerItems(){return[...$("vItems").children].map(w=>({p:w.querySelector(".ip").value,q:+w.querySelector(".iq").value||0,pv:num(w.querySelector(".ipv").value),w})).filter(x=>x.p)}
 function calc(){
   let t=0;const usado={};for(const x of leerItems()){t+=x.q*x.pv;const p=prod(x.p),h=holder(p);const ya=(usado[h.id]||0)+x.q;usado[h.id]=ya;const dev=editando?devuelto(h.id):0;const hay=h.st+dev;const el=x.w.querySelector(".stockw");el.className="stockw "+(ya>hay?"low":"mute");el.textContent=ya>hay?`Solo hay ${hay} en stock${h!==p?" (compartido con "+h.c+")":""}`:`Stock: ${hay} → quedarían ${hay-ya}`}
   for(const w of $("vItems").children)if(!w.querySelector(".ip").value)w.querySelector(".stockw").textContent="";
@@ -439,7 +442,7 @@ const devuelto=hid=>{const v=D.V.find(v=>v.id===editando);return v?v.items.filte
 function limpiarVenta(){editando=null;cliPrev=null;tipoAnt=null;$("fVenta").reset();$("vFecha").value=hoy();$("vItems").innerHTML="";$("vItems").append(itemRow());setEstado("pagado");$("vCliInfo").textContent="";$("vDirW").hidden=true;$("vEdit").hidden=true;$("vPagoW").hidden=false;$("vTit").textContent="Nueva venta";calc()}
 function editarVenta(v){
   cerrar();go("vender");limpiarVenta();editando=v.id;
-  $("vCli").value=cli(v.cli).n;$("vFecha").value=v.f;$("vDomi").value=v.domi||"";$("vDomV").value=v.domV||"";
+  $("vCli").value=cli(v.cli).n;$("vFecha").value=v.f;$("vDomi").value=v.domi||"";$("vDomV").value=v.domV?miles(v.domV):"";
   $("vItems").innerHTML="";for(const x of v.items)$("vItems").append(itemRow(x));
   $("vEdit").hidden=false;$("vPagoW").hidden=true;$("vTit").textContent="Editar venta";tipoAnt=tipoVenta();infoCli();calc();
 }
@@ -466,9 +469,9 @@ $("fVenta").addEventListener("submit",e=>{
   const old=editando&&D.V.find(v=>v.id===editando);
   if(old){for(const x of old.items)addSt(x.p,x.q)}
   const its=items.map(x=>{const p=prod(x.p);addSt(p.id,-x.q);return{p:p.id,c:p.c,q:x.q,pv:x.pv,cv:p.cv}});
-  if(old){Object.assign(old,{f,cli:c.id,items:its,domi:$("vDomi").value.trim(),domV:+$("vDomV").value||0})}
-  else{const pv=estado==="pagado"?t:estado==="abono"?Math.min(t,+$("vAbono").value||0):0;
-    D.V.unshift({id:uid(),f,cli:c.id,items:its,domi:$("vDomi").value.trim(),domV:+$("vDomV").value||0,pagos:pv?[{f,v:pv,m}]:[],creada:new Date().toISOString()})}
+  if(old){Object.assign(old,{f,cli:c.id,items:its,domi:$("vDomi").value.trim(),domV:num($("vDomV").value)})}
+  else{const pv=estado==="pagado"?t:estado==="abono"?Math.min(t,num($("vAbono").value)):0;
+    D.V.unshift({id:uid(),f,cli:c.id,items:its,domi:$("vDomi").value.trim(),domV:num($("vDomV").value),pagos:pv?[{f,v:pv,m}]:[],creada:new Date().toISOString()})}
   D.V.sort((a,b)=>b.f.localeCompare(a.f));save();const ed=!!old;limpiarVenta();toast(ed?"Venta actualizada":`Venta guardada: ${cop(t)}`);go(ed?"ventas":"inicio");
 });
 
@@ -480,11 +483,18 @@ function rVentas(){
   const m=$("sMes").value,e=$("sEst").value,q=$("sQ").value.trim().toLowerCase();
   const rows=D.V.filter(v=>(!m||mesDe(v.f)===m)&&(!e||(e==="debe"?saldo(v)>0:!saldo(v)))&&(!q||cli(v.cli).n.toLowerCase().includes(q)||v.items.some(x=>x.c.toLowerCase().includes(q))));
   $("sSum").textContent=`${rows.length} ventas · ${cop(rows.reduce((a,v)=>a+tot(v),0))} · saldo pendiente ${cop(rows.reduce((a,v)=>a+saldo(v),0))}`;
-  $("sBody").innerHTML=rows.length?rows.map(v=>`<tr data-v="${v.id}"><td>${fCorta(v.f)}</td><td><b>${esc(cli(v.cli).n)}</b></td><td>${v.items.map(x=>esc(x.q+" × "+x.c)).join(", ")}</td><td class="n">${cop(tot(v))}</td><td class="n">${saldo(v)?`<span class="due">${cop(saldo(v))}</span>`:""} ${pill(v)}</td></tr>`).join(""):'<tr><td colspan="5" class="empty">No hay ventas con estos filtros.</td></tr>';
+  $("sBody").innerHTML=rows.length?rows.map(v=>`<tr data-v="${v.id}"><td>${fCorta(v.f)}</td><td><b>${esc(cli(v.cli).n)}</b></td><td>${v.items.map(x=>esc(x.q+" × "+x.c)).join(", ")}</td><td class="n">${cop(tot(v))}</td><td class="n">${saldo(v)?`<span class="due">${cop(saldo(v))}</span>`:""} ${pill(v)}</td><td class="n"><button class="btn del s" type="button" data-delv="${v.id}">Eliminar</button></td></tr>`).join(""):'<tr><td colspan="6" class="empty">No hay ventas con estos filtros.</td></tr>';
 }
 ["sMes","sEst","sQ"].forEach(i=>$(i).addEventListener("input",rVentas));
-$("sBody").addEventListener("click",e=>{const tr=e.target.closest("tr[data-v]");if(tr)verVenta(tr.dataset.v)});
+$("sBody").addEventListener("click",e=>{const dv=e.target.closest("[data-delv]");if(dv)return borrarVenta(dv.dataset.delv);const tr=e.target.closest("tr[data-v]");if(tr)verVenta(tr.dataset.v)});
 
+function borrarVenta(id){
+  const v=D.V.find(v=>v.id===id);if(!v)return;
+  modal(`<h2>¿Eliminar esta venta?</h2><p><b>${esc(cli(v.cli).n)}</b> · ${fCorta(v.f)} · ${cop(tot(v))}</p><p class="mute">${esc(v.items.map(x=>x.q+" × "+x.c).join(", "))}</p><p>Se borra la venta y sus pagos, y las unidades vuelven al stock. Esto no se puede deshacer.</p>
+  <div class="acts"><button class="btn g" type="button" data-close>No, cancelar</button><button class="btn del" type="button" id="bdOk">Sí, eliminar</button></div>`,()=>{
+    $("bdOk").addEventListener("click",()=>{for(const x of v.items)addSt(x.p,x.q);D.V=D.V.filter(y=>y!==v);save();cerrar();toast("Venta eliminada y stock devuelto")});
+  });
+}
 function verVenta(id){
   const v=D.V.find(v=>v.id===id);if(!v)return;const c=cli(v.cli);
   modal(`<h2>${esc(c.n)}</h2><p class="mute">${c.dir?"Dirección: "+esc(c.dir)+(c.tel?" · "+esc(c.tel):"")+"<br>":""}${fCorta(v.f)} ${v.f.slice(0,4)} ${v.domi?"· Domicilio: "+esc(v.domi)+" "+cop(v.domV):""}</p>
@@ -496,11 +506,11 @@ function verVenta(id){
   <div class="acts"><button class="btn del s" type="button" id="mDel">Eliminar venta</button><button class="btn g" type="button" id="mEd">Editar</button><button class="btn g" type="button" data-close>Cerrar</button></div>`,()=>{
     bindPago(x=>{v.pagos.push(x);save();verVenta(id);toast("Pago registrado")});
     $("mEd").addEventListener("click",()=>editarVenta(v));
-    $("mDel").addEventListener("click",e=>{if(e.target.dataset.sure){for(const x of v.items)addSt(x.p,x.q);D.V=D.V.filter(y=>y!==v);save();cerrar();toast("Venta eliminada y stock devuelto")}else{e.target.dataset.sure=1;e.target.textContent="Toca otra vez para confirmar"}});
+    $("mDel").addEventListener("click",()=>borrarVenta(v.id));
   });
 }
-const formPago=s=>`<div class="box"><h3>Registrar pago</h3><div class="f2"><div><label for="pgV">Valor</label><input id="pgV" type="number" inputmode="numeric" value="${s}" min="1"></div><div><label for="pgM">Medio</label><select id="pgM">${MEDIOS.map(m=>`<option>${m}</option>`).join("")}</select></div><div><label for="pgF">Fecha</label><input id="pgF" type="date" value="${hoy()}"></div></div><button class="btn h" type="button" id="pgOk" style="margin-top:12px;width:100%">Guardar pago</button></div>`;
-const bindPago=fn=>{const b=$("pgOk");if(b)b.addEventListener("click",()=>{const v=+$("pgV").value||0;if(v>0)fn({f:$("pgF").value||hoy(),v,m:$("pgM").value})})};
+const formPago=s=>`<div class="box"><h3>Registrar pago</h3><div class="f2"><div><label for="pgV">Valor</label><input id="pgV" type="text" inputmode="numeric" class="money" value="${miles(s)}"></div><div><label for="pgM">Medio</label><select id="pgM">${MEDIOS.map(m=>`<option>${m}</option>`).join("")}</select></div><div><label for="pgF">Fecha</label><input id="pgF" type="date" value="${hoy()}"></div></div><button class="btn h" type="button" id="pgOk" style="margin-top:12px;width:100%">Guardar pago</button></div>`;
+const bindPago=fn=>{const b=$("pgOk");if(b)b.addEventListener("click",()=>{const v=num($("pgV").value);if(v>0)fn({f:$("pgF").value||hoy(),v,m:$("pgM").value})})};
 
 /* cobrar a un cliente: reparte el pago desde la venta más antigua */
 function cobrar(cid){
@@ -546,12 +556,12 @@ $("pNew").addEventListener("click",()=>editProd());
 function editProd(id){
   const p=id?prod(id):{c:"",pv:0,cv:0,st:0,min:5,tipo:"detal",base:""};
   modal(`<h2>${id?esc(p.c):"Nuevo producto"}</h2><label for="epC">Código</label><input id="epC" value="${esc(p.c)}">
-  <div class="f2"><div><label for="epPv">Precio de venta</label><input id="epPv" type="number" inputmode="numeric" value="${p.pv}"></div><div><label for="epCv">Costo</label><input id="epCv" type="number" inputmode="numeric" value="${p.cv}"></div>
+  <div class="f2"><div><label for="epPv">Precio de venta</label><input id="epPv" type="text" inputmode="numeric" class="money" value="${miles(p.pv)}"></div><div><label for="epCv">Costo</label><input id="epCv" type="text" inputmode="numeric" class="money" value="${miles(p.cv)}"></div>
   <div><label for="epTi">Precio para</label><select id="epTi"><option value="detal">Detal</option><option value="dist" ${p.tipo==="dist"?"selected":""}>Distribuidor</option></select></div>
   <div><label for="epB">Comparte stock con</label><select id="epB"><option value="">No, tiene su propio stock</option>${D.P.filter(x=>x.id!==p.id&&!x.base&&!(id&&x.base===id)).map(x=>`<option value="${x.id}" ${x.id===p.base?"selected":""}>${esc(x.c)}</option>`).join("")}</select></div>
   <div><label for="epSt">Stock actual</label><input id="epSt" type="number" inputmode="numeric" value="${p.st}"></div><div><label for="epMin">Avisarme cuando queden</label><input id="epMin" type="number" inputmode="numeric" value="${p.min}"></div></div>
   <div class="acts"><button class="btn g" type="button" data-close>Cancelar</button><button class="btn h" type="button" id="epOk">Guardar</button></div>`,()=>{
-    $("epOk").addEventListener("click",()=>{const c=$("epC").value.trim();if(!c)return toast("Escribe el código");const b=comparten(p).length?"":$("epB").value;Object.assign(p,{c,pv:+$("epPv").value||0,cv:+$("epCv").value||0,st:+$("epSt").value||0,min:+$("epMin").value||0,tipo:$("epTi").value,base:b});if(!id){p.id=uid();D.P.push(p)}save();cerrar();toast("Producto guardado")});
+    $("epOk").addEventListener("click",()=>{const c=$("epC").value.trim();if(!c)return toast("Escribe el código");const b=comparten(p).length?"":$("epB").value;Object.assign(p,{c,pv:num($("epPv").value),cv:num($("epCv").value),st:+$("epSt").value||0,min:+$("epMin").value||0,tipo:$("epTi").value,base:b});if(!id){p.id=uid();D.P.push(p)}save();cerrar();toast("Producto guardado")});
   });
 }
 function entrada(id){
@@ -593,7 +603,7 @@ function exportar(){
   const st=D.P.map(p=>({Producto:p.c,Tipo:p.tipo==="dist"?"Distribuidor":"Detal",PV:p.pv,CV:p.cv,Stock:stk(p),"Mínimo":holder(p)===p?p.min:"","Comparte stock con":holder(p)!==p?holder(p).c:""}));
   const pg=[];for(const v of D.V)for(const p of v.pagos)pg.push({Fecha:pd(p.f),Cliente:cli(v.cli).n,"Fecha venta":pd(v.f),Valor:p.v,Medio:p.m});pg.sort((a,b)=>a.Fecha-b.Fecha);
   const wb=XLSX.utils.book_new();
-  const add=(n,r,w)=>{const ws=XLSX.utils.json_to_sheet(r.length?r:[{}],{cellDates:true,dateNF:"dd/mm/yyyy"});ws["!cols"]=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)};
+  const add=(n,r,w)=>{const ws=XLSX.utils.json_to_sheet(r.length?r:[{}],{cellDates:true,dateNF:"dd/mm/yyyy"});for(const k in ws){const c=ws[k];if(k[0]!=="!"&&c.t==="n"&&Math.abs(c.v)>=1000)c.z="#,##0"}ws["!cols"]=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)};
   add("Ventas",rows,[11,24,24,11,5,9,12,14,11,14,11,9,12]);add("Por cobrar",deu,[24,14,13,10,12,14,6]);add("Clientes",cl,[24,14,24,13,9,14,12]);add("Stock",st,[11,13,9,9,8,8,16]);add("Pagos",pg,[11,24,11,11,13]);
   XLSX.writeFile(wb,`HMAPP ventas ${hoy()}.xlsx`,{cellDates:true});
   toast("Excel descargado");
