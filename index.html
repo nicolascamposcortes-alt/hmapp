@@ -116,7 +116,7 @@ dialog::backdrop{background:#0008}
 <header><div class="top">
 <svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 36 11v18L20 38 4 29V11z" fill="#2a1a08"/><path d="M20 9 30 14.5v11L20 31 10 25.5v-11z" fill="#f5b400"/></svg>
 <div class="brand">HMAPP<small id="fName">Ventas, clientes y stock</small></div>
-<span class="gst" id="gEst"></span><button class="btn s" id="bXls" type="button"><span class="xl">Exportar a </span>Excel</button><button class="btn s" id="bBak" type="button" title="Descarga una copia de tus datos">Copia</button><button class="btn s" id="bSync" type="button" title="Traer los últimos datos de OneDrive">Actualizar</button><button class="btn s" id="bOut" type="button">Salir</button>
+<span class="gst" id="gEst"></span><button class="btn s" id="bXls" type="button"><span class="xl">Exportar a </span>Excel</button><button class="btn s" id="bAj" type="button">Ajustes</button><button class="btn s" id="bSync" type="button" title="Traer los últimos datos de OneDrive">Actualizar</button><button class="btn s" id="bOut" type="button">Salir</button>
 </div></header>
 
 <div class="start" id="start"><div>
@@ -148,6 +148,7 @@ dialog::backdrop{background:#0008}
 <div class="box"><h3 style="margin-bottom:6px">Stock para reponer</h3><div id="lowList"></div></div>
 <div class="box"><h3 style="margin-bottom:6px">Mejores clientes este mes</h3><div class="bars" id="topCli"></div></div>
 <div class="box"><h3 style="margin-bottom:6px">Cómo te pagan este mes</h3><div class="bars" id="byPay"></div></div>
+<div class="box"><h3 style="margin-bottom:6px">Ventas por año</h3><div class="bars" id="byYear"></div></div>
 </div>
 <p class="note" id="inNote"></p>
 </section>
@@ -195,7 +196,7 @@ dialog::backdrop{background:#0008}
 <div class="bar"><h2>Clientes</h2><button class="btn h s" type="button" id="cNew">+ Nuevo cliente</button></div>
 <div class="f2" style="margin-bottom:10px"><div><label for="cQ">Buscar</label><input id="cQ" type="search" placeholder="Nombre o teléfono"></div>
 <div><label for="cOrd">Ordenar por</label><select id="cOrd"><option value="saldo">Saldo pendiente</option><option value="total">Total comprado</option><option value="ult">Última compra</option><option value="n">Nombre</option></select></div></div>
-<table class="stack"><thead><tr><th>Cliente</th><th>Tipo</th><th>Teléfono</th><th class="n">Compras</th><th class="n">Total comprado</th><th class="n">Debe</th></tr></thead><tbody id="cBody"></tbody></table>
+<table class="stack"><thead><tr><th>Cliente</th><th>Tipo</th><th>Teléfono</th><th class="n">Compras</th><th class="n">Total comprado</th><th class="n">Debe</th><th></th></tr></thead><tbody id="cBody"></tbody></table>
 </section>
 
 <section id="productos">
@@ -242,7 +243,7 @@ function inicial(){
 let D=null;
 
 /* ---------- datos en OneDrive (Microsoft Graph) ---------- */
-const GRAPH="https://graph.microsoft.com/v1.0",SCOPES=["User.Read","Files.ReadWrite"],NOMBRE="HMAPP-datos.json";
+const GRAPH="https://graph.microsoft.com/v1.0",SCOPES=["User.Read","Files.ReadWrite.All"],NOMBRE="HMAPP-datos.json";
 const CARPETAS=["Documentos/Honey Miel/Aplicacion","Documents/Honey Miel/Aplicacion"];
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 let pca=null,cuenta=null,item=ls.get("hm_item");
@@ -260,16 +261,17 @@ async function graph(ruta,op={},n=0){
 }
 const enc=p=>p.split("/").map(encodeURIComponent).join("/");
 const SEL="?$select=id,name,eTag,parentReference";
+const base=it=>it.drive?`/drives/${it.drive}/items/${it.id}`:`/me/drive/items/${it.id}`;
 async function buscar(){
-  if(item){try{return await graph(`/me/drive/items/${item.id}${SEL}`)}catch(e){if(e.status!==404)throw e}}
+  if(item){try{const r=await graph(`${base(item)}${SEL}`);if(item.drive)r.drive=item.drive;return r}catch(e){if(![403,404].includes(e.status))throw e;ls.del("hm_item");item=null}}
   for(const c of CARPETAS){try{return await graph(`/me/drive/root:/${enc(c+"/"+NOMBRE)}${SEL}`)}catch(e){if(e.status!==404)throw e}}
   try{const r=await graph(`/me/drive/root/search(q='HMAPP-datos')?$select=id,name,eTag,parentReference`);const f=(r.value||[]).find(f=>f.name===NOMBRE);if(f)return f}catch{}
   return null;
 }
 async function leer(it){
-  const m=await graph(`/me/drive/items/${it.id}`);
+  const m=await graph(base(it));
   const url=m["@microsoft.graph.downloadUrl"];
-  const r=url?await fetch(url,{cache:"no-store"}):await fetch(`${GRAPH}/me/drive/items/${it.id}/content`,{headers:{Authorization:"Bearer "+await token()},cache:"no-store"});
+  const r=url?await fetch(url,{cache:"no-store"}):await fetch(`${GRAPH}${base(it)}/content`,{headers:{Authorization:"Bearer "+await token()},cache:"no-store"});
   if(!r.ok)throw new Error("No se pudo descargar el archivo ("+r.status+")");
   const d=JSON.parse(await r.text()||"null");if(!valido(d))throw new Error("El archivo HMAPP-datos.json no tiene el formato esperado.");
   return {d,etag:m.eTag};
@@ -277,7 +279,7 @@ async function leer(it){
 function valido(d){return d&&Array.isArray(d.P)&&Array.isArray(d.C)&&Array.isArray(d.V)}
 async function subir(){
   const body=JSON.stringify(D);
-  const r=await graph(`/me/drive/items/${item.id}/content`,{method:"PUT",headers:{"Content-Type":"application/json","If-Match":item.etag},body});
+  const r=await graph(`${base(item)}/content`,{method:"PUT",headers:{"Content-Type":"application/json","If-Match":item.etag},body});
   item.etag=r.eTag;ls.set("hm_item",item);
 }
 let cola=Promise.resolve(),pend=false;
@@ -301,14 +303,14 @@ async function recargar(forzar){
   try{
     if(pend){cola=cola.then(guardarYa);await cola;if(pend)return}
     if(!forzar&&($("dlg").open||view==="vender"))return;
-    const m=await graph(`/me/drive/items/${item.id}?$select=id,eTag`);
+    const m=await graph(`${base(item)}?$select=id,eTag`);
     if(!forzar&&m.eTag===item.etag)return gEst("Al día "+hora());
     const{d,etag}=await leer(item);D=d;item.etag=etag;ls.set("hm_item",item);
     if($("dlg").open)$("dlg").close();render();
     gEst("Actualizado "+hora());
   }catch(e){gEst("No se pudo actualizar: "+e.message,true)}
 }
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&D)recargar()});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&D&&$("start").hidden)setTimeout(()=>{if($("start").hidden)recargar()},50)});
 async function crearArchivo(){
   $("stBtns").innerHTML="";$("stMsg").innerHTML="<p>Creando tu archivo en OneDrive…</p>";
   try{
@@ -321,14 +323,52 @@ async function conectar(){
   $("stBtns").innerHTML="";$("stMsg").innerHTML="<p>Buscando tus datos en OneDrive…</p>";
   try{
     const it=await buscar();
-    if(!it){$("stMsg").innerHTML=`<p>No encontré <b>${NOMBRE}</b> en tu OneDrive. Si es la primera vez, créalo ahora (queda en Documentos\\Honey Miel\\Aplicacion).</p>`;
-      $("stBtns").innerHTML='<button class="btn" type="button" id="stNew">Crear mis datos en OneDrive</button><button class="btn g" type="button" id="stRe">Buscar otra vez</button>';
-      $("stNew").addEventListener("click",crearArchivo);$("stRe").addEventListener("click",conectar);return}
-    const{d,etag}=await leer(it);item={id:it.id,etag};ls.set("hm_item",item);D=d;
+    if(!it)return sinAcceso();
+    const{d,etag}=await leer(it);item={id:it.id,etag,...(it.drive?{drive:it.drive}:{})};ls.set("hm_item",item);D=d;
     const p=ls.get("hm_pend");if(p&&p.D&&p.etag===etag){D=p.D;pend=true;cola=cola.then(guardarYa)}else ls.del("hm_pend");
-    arrancar();
+    pedirPin();
   }catch(e){pantalla("No se pudieron leer tus datos: "+e.message)}
 }
+function sinAcceso(err){
+  $("start").hidden=false;
+  $("stMsg").innerHTML=(err?`<p class="due" style="background:#fff;padding:8px 12px;border-radius:10px"><b>${esc(err)}</b></p>`:"")+`<p><b>La cuenta ${esc(cuenta?.username||"")} no tiene acceso a HMAPP.</b></p><p>Si el dueño te dio acceso, te llegó un correo de OneDrive con un enlace. Cópialo y pégalo aquí:</p><input id="stLink" placeholder="https://1drv.ms/...">`;
+  $("stBtns").innerHTML='<button class="btn" type="button" id="stLinkOk">Entrar con el enlace</button><button class="btn g" type="button" id="stOut">Usar otra cuenta</button>';
+  $("stLinkOk").addEventListener("click",()=>canjear($("stLink").value.trim()));
+  $("stOut").addEventListener("click",()=>{ls.del("hm_item");pca.logoutRedirect({account:cuenta})});
+}
+async function canjear(url){
+  if(!/^https:\/\//i.test(url))return toast("Pega el enlace completo, empieza por https://");
+  $("stBtns").innerHTML="";$("stMsg").innerHTML="<p>Abriendo el enlace…</p>";
+  try{
+    const sid="u!"+btoa(unescape(encodeURIComponent(url))).replace(/=+$/,"").replace(/\//g,"_").replace(/\+/g,"-");
+    let f=await graph(`/shares/${sid}/driveItem?$select=id,name,eTag,folder,parentReference`,{headers:{Prefer:"redeemSharingLink"}});
+    const drive=f.parentReference?.driveId;
+    if(f.folder){const c=await graph(`/drives/${drive}/items/${f.id}/children?$select=id,name,eTag&$top=200`);f=(c.value||[]).find(x=>x.name===NOMBRE);if(!f)throw new Error("En esa carpeta no está "+NOMBRE)}
+    else if(f.name!==NOMBRE)throw new Error("Ese enlace no es del archivo "+NOMBRE);
+    item={id:f.id,drive,etag:f.eTag};ls.set("hm_item",item);conectar();
+  }catch(e){sinAcceso("Ese enlace no sirvió: "+e.message)}
+}
+/* ---------- clave de 6 dígitos ---------- */
+async function sha(t){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+let arrancada=false,fallos=0,ocultaDesde=0;
+function pinHtml(id,ph){return `<input id="${id}" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="${ph}" style="font-size:28px;letter-spacing:.5em;text-align:center">`}
+function pedirPin(){
+  $("start").hidden=false;
+  if(!D.pin){
+    $("stMsg").innerHTML="<p><b>Crea la clave de 6 dígitos de HMAPP.</b> La pedirá cada vez que alguien abra la app. Es la misma para ti y tu esposa.</p>"+pinHtml("pin1","Clave")+'<div style="height:10px"></div>'+pinHtml("pin2","Repítela");
+    $("stBtns").innerHTML='<button class="btn" type="button" id="pinOk">Guardar clave</button>';
+    $("pinOk").addEventListener("click",async()=>{const a=$("pin1").value,b=$("pin2").value;if(!/^\d{6}$/.test(a))return toast("La clave debe tener 6 números");if(a!==b)return toast("Las dos claves no son iguales");
+      const salt=uid()+uid();D.pin={s:salt,h:await sha(salt+a)};save();abrirApp()});
+    return;
+  }
+  $("stMsg").innerHTML="<p>Escribe la clave de 6 dígitos.</p>"+pinHtml("pin1","••••••");
+  $("stBtns").innerHTML='<button class="btn" type="button" id="pinOk">Entrar</button>';
+  const ok=async()=>{if(Date.now()<fallos)return toast("Espera unos segundos e intenta de nuevo");
+    if(await sha(D.pin.s+$("pin1").value)===D.pin.h){abrirApp()}else{$("pin1").value="";const n=(+$("pin1").dataset.n||0)+1;$("pin1").dataset.n=n;if(n>=5){fallos=Date.now()+30000;$("pin1").dataset.n=0;toast("Clave incorrecta 5 veces. Espera 30 segundos.")}else toast("Clave incorrecta")}};
+  $("pinOk").addEventListener("click",ok);$("pin1").addEventListener("input",e=>{if(e.target.value.length===6)ok()});$("pin1").focus();
+}
+function abrirApp(){if(arrancada){$("start").hidden=true;recargar()}else{arrancada=true;arrancar()}}
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")ocultaDesde=Date.now();else if(arrancada&&D&&D.pin&&ocultaDesde&&Date.now()-ocultaDesde>3*60e3){if($("dlg").open)$("dlg").close();pedirPin()}});
 function pantalla(err){
   $("start").hidden=false;
   const cid=window.HM_CLIENT_ID||ls.get("hm_cid");
@@ -400,6 +440,8 @@ function rInicio(){
   $("topProd").innerHTML=barras(top(up),x=>x);
   $("topCli").innerHTML=barras(top(uc),cop);
   $("byPay").innerHTML=barras(top(pay),cop);
+  const yr={};for(const v of D.V){const y=v.f.slice(0,4);yr[y]=(yr[y]||0)+tot(v)}
+  $("byYear").innerHTML=barras(Object.entries(yr).sort((a,b)=>a[0].localeCompare(b[0])),cop);
   const low=D.P.filter(p=>holder(p)===p&&p.st<=p.min).sort((a,b)=>a.st-a.min-(b.st-b.min));
   $("lowList").innerHTML=low.length?low.map(p=>`<div class="row"><div class="grow"><b>${esc(p.c)}</b><div class="mute">Mínimo ${p.min}${comparten(p).length?" · también "+esc(comparten(p).join(", ")):""}</div></div><span class="low">Quedan ${p.st}</span><button class="btn g s" data-in="${p.id}" type="button">Entrada</button></div>`).join(""):'<p class="empty">Todo el stock está por encima del mínimo.</p>';
 }
@@ -467,7 +509,7 @@ $("fVenta").addEventListener("submit",e=>{
   else if($("vDir").value.trim()&&$("vDir").value.trim()!==c.dir)c.dir=$("vDir").value.trim();
   const t=items.reduce((a,x)=>a+x.q*x.pv,0);const f=$("vFecha").value||hoy();const m=$("vMedio").value;
   const old=editando&&D.V.find(v=>v.id===editando);
-  if(old){for(const x of old.items)addSt(x.p,x.q)}
+  if(old&&!old.h){for(const x of old.items)addSt(x.p,x.q)}
   const its=items.map(x=>{const p=prod(x.p);addSt(p.id,-x.q);return{p:p.id,c:p.c,q:x.q,pv:x.pv,cv:p.cv}});
   if(old){Object.assign(old,{f,cli:c.id,items:its,domi:$("vDomi").value.trim(),domV:num($("vDomV").value)})}
   else{const pv=estado==="pagado"?t:estado==="abono"?Math.min(t,num($("vAbono").value)):0;
@@ -490,9 +532,9 @@ $("sBody").addEventListener("click",e=>{const dv=e.target.closest("[data-delv]")
 
 function borrarVenta(id){
   const v=D.V.find(v=>v.id===id);if(!v)return;
-  modal(`<h2>¿Eliminar esta venta?</h2><p><b>${esc(cli(v.cli).n)}</b> · ${fCorta(v.f)} · ${cop(tot(v))}</p><p class="mute">${esc(v.items.map(x=>x.q+" × "+x.c).join(", "))}</p><p>Se borra la venta y sus pagos, y las unidades vuelven al stock. Esto no se puede deshacer.</p>
+  modal(`<h2>¿Eliminar esta venta?</h2><p><b>${esc(cli(v.cli).n)}</b> · ${fCorta(v.f)} · ${cop(tot(v))}</p><p class="mute">${esc(v.items.map(x=>x.q+" × "+x.c).join(", "))}</p><p>Se borra la venta y sus pagos${v.h?"":", y las unidades vuelven al stock"}. Esto no se puede deshacer.</p>
   <div class="acts"><button class="btn g" type="button" data-close>No, cancelar</button><button class="btn del" type="button" id="bdOk">Sí, eliminar</button></div>`,()=>{
-    $("bdOk").addEventListener("click",()=>{for(const x of v.items)addSt(x.p,x.q);D.V=D.V.filter(y=>y!==v);save();cerrar();toast("Venta eliminada y stock devuelto")});
+    $("bdOk").addEventListener("click",()=>{if(!v.h)for(const x of v.items)addSt(x.p,x.q);D.V=D.V.filter(y=>y!==v);save();cerrar();toast("Venta eliminada y stock devuelto")});
   });
 }
 function verVenta(id){
@@ -503,9 +545,9 @@ function verVenta(id){
   <h3>Pagos</h3>${v.pagos.length?v.pagos.map(p=>`<div class="row"><span class="grow">${fCorta(p.f)} · ${esc(p.m)}</span><b class="ok">${cop(p.v)}</b></div>`).join(""):'<p class="mute">Sin pagos todavía.</p>'}
   <p><b>Saldo: <span class="${saldo(v)?"due":"ok"}">${cop(saldo(v))}</span></b></p>
   ${saldo(v)?formPago(saldo(v)):""}
-  <div class="acts"><button class="btn del s" type="button" id="mDel">Eliminar venta</button><button class="btn g" type="button" id="mEd">Editar</button><button class="btn g" type="button" data-close>Cerrar</button></div>`,()=>{
+  <div class="acts"><button class="btn del s" type="button" id="mDel">Eliminar venta</button>${v.h?"":`<button class="btn g" type="button" id="mEd">Editar</button>`}<button class="btn g" type="button" data-close>Cerrar</button></div>`,()=>{
     bindPago(x=>{v.pagos.push(x);save();verVenta(id);toast("Pago registrado")});
-    $("mEd").addEventListener("click",()=>editarVenta(v));
+    if($("mEd"))$("mEd").addEventListener("click",()=>editarVenta(v));
     $("mDel").addEventListener("click",()=>borrarVenta(v.id));
   });
 }
@@ -527,11 +569,18 @@ function rClientes(){
   const q=$("cQ").value.trim().toLowerCase(),o=$("cOrd").value;
   const rows=D.C.filter(c=>!q||c.n.toLowerCase().includes(q)||(c.tel||"").includes(q)).map(c=>{const vs=D.V.filter(v=>v.cli===c.id);return{c,n:vs.length,t:vs.reduce((a,v)=>a+tot(v),0),s:vs.reduce((a,v)=>a+saldo(v),0),u:vs[0]?.f||""}});
   rows.sort(o==="n"?(a,b)=>a.c.n.localeCompare(b.c.n):o==="ult"?(a,b)=>b.u.localeCompare(a.u):(a,b)=>b[o==="saldo"?"s":"t"]-a[o==="saldo"?"s":"t"]||b.t-a.t);
-  $("cBody").innerHTML=rows.map(r=>`<tr data-c="${r.c.id}"><td><b>${esc(r.c.n)}</b>${r.u?`<div class="mute">Última compra ${fCorta(r.u)}</div>`:""}</td><td>${r.c.tipo==="dist"?"Distribuidor":"Detal"}</td><td>${esc(r.c.tel)}</td><td class="n">${r.n}</td><td class="n">${cop(r.t)}</td><td class="n">${r.s?`<b class="due">${cop(r.s)}</b>`:'<span class="ok">Al día</span>'}</td></tr>`).join("");
+  $("cBody").innerHTML=rows.map(r=>`<tr data-c="${r.c.id}"><td><b>${esc(r.c.n)}</b>${r.u?`<div class="mute">Última compra ${fCorta(r.u)}</div>`:""}</td><td>${r.c.tipo==="dist"?"Distribuidor":"Detal"}</td><td>${esc(r.c.tel)}</td><td class="n">${r.n}</td><td class="n">${cop(r.t)}</td><td class="n">${r.s?`<b class="due">${cop(r.s)}</b>`:'<span class="ok">Al día</span>'}</td><td class="n"><button class="btn del s" type="button" data-delc="${r.c.id}">Eliminar</button></td></tr>`).join("");
 }
 ["cQ","cOrd"].forEach(i=>$(i).addEventListener("input",rClientes));
-$("cBody").addEventListener("click",e=>{const tr=e.target.closest("tr[data-c]");if(tr)editCli(tr.dataset.c)});
+$("cBody").addEventListener("click",e=>{const dc=e.target.closest("[data-delc]");if(dc)return borrarCli(dc.dataset.delc);const tr=e.target.closest("tr[data-c]");if(tr)editCli(tr.dataset.c)});
 $("cNew").addEventListener("click",()=>editCli());
+function borrarCli(id){
+  const c=cli(id),vs=D.V.filter(v=>v.cli===id);
+  modal(`<h2>¿Eliminar a ${esc(c.n)}?</h2>${vs.length?`<p><b>Este cliente tiene ${vs.length} venta${vs.length>1?"s":""} por ${cop(vs.reduce((a,v)=>a+tot(v),0))}.</b> Si lo eliminas, también se borran esas ventas.</p><p class="mute">Si solo está mal escrito el nombre, mejor ciérralo y corrige el nombre.</p>`:"<p>Este cliente no tiene ventas.</p>"}<p>Esto no se puede deshacer.</p>
+  <div class="acts"><button class="btn g" type="button" data-close>No, cancelar</button><button class="btn del" type="button" id="bcOk">Sí, eliminar${vs.length?" cliente y ventas":""}</button></div>`,()=>{
+    $("bcOk").addEventListener("click",()=>{for(const v of vs)if(!v.h)for(const x of v.items)addSt(x.p,x.q);D.V=D.V.filter(v=>v.cli!==id);D.C=D.C.filter(x=>x.id!==id);save();cerrar();toast("Cliente eliminado")});
+  });
+}
 function editCli(id){
   const c=id?cli(id):{n:"",tel:"",dir:"",tipo:"detal"};const vs=id?D.V.filter(v=>v.cli===id):[];const s=vs.reduce((a,v)=>a+saldo(v),0);
   modal(`<h2>${id?esc(c.n):"Nuevo cliente"}</h2>
@@ -539,9 +588,10 @@ function editCli(id){
   <div class="f2"><div><label for="ecT">Teléfono</label><input id="ecT" type="tel" value="${esc(c.tel)}"></div><div><label for="ecTi">Tipo</label><select id="ecTi"><option value="detal">Detal</option><option value="dist" ${c.tipo==="dist"?"selected":""}>Distribuidor</option></select></div></div>
   <label for="ecD">Dirección</label><input id="ecD" value="${esc(c.dir)}">
   ${id?`<h3 style="margin-top:18px">Historial · ${vs.length} compras · ${cop(vs.reduce((a,v)=>a+tot(v),0))}</h3>${vs.slice(0,8).map(v=>`<div class="row"><span class="grow">${fCorta(v.f)} · ${esc(v.items.map(x=>x.q+" × "+x.c).join(", "))}</span><b>${cop(tot(v))}</b> ${pill(v)}</div>`).join("")}`:""}
-  <div class="acts">${s?`<button class="btn" type="button" id="ecPay">Cobrar ${cop(s)}</button>`:""}<button class="btn g" type="button" data-close>Cancelar</button><button class="btn h" type="button" id="ecOk">Guardar</button></div>`,()=>{
+  <div class="acts">${id?`<button class="btn del s" type="button" id="ecDel">Eliminar cliente</button>`:""}${s?`<button class="btn" type="button" id="ecPay">Cobrar ${cop(s)}</button>`:""}<button class="btn g" type="button" data-close>Cancelar</button><button class="btn h" type="button" id="ecOk">Guardar</button></div>`,()=>{
     $("ecOk").addEventListener("click",()=>{const n=$("ecN").value.trim();if(!n)return toast("Escribe el nombre");Object.assign(c,{n,tel:$("ecT").value.trim(),dir:$("ecD").value.trim(),tipo:$("ecTi").value});if(!id){c.id=uid();D.C.push(c)}save();cerrar();toast("Cliente guardado")});
     if(s)$("ecPay").addEventListener("click",()=>cobrar(id));
+    if(id)$("ecDel").addEventListener("click",()=>borrarCli(id));
   });
 }
 
@@ -609,7 +659,54 @@ function exportar(){
   toast("Excel descargado");
 }
 $("bXls").addEventListener("click",exportar);
-$("bBak").addEventListener("click",()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:"application/json"}));a.download=`HMAPP-copia-${hoy()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast("Copia descargada")});
+function copia(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:"application/json"}));a.download=`HMAPP-copia-${hoy()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast("Copia descargada")}
+const normN=n=>String(n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
+async function importar(f){
+  let h;try{h=JSON.parse(await f.text())}catch{return $("ajImpMsg").innerHTML='<p class="due">Ese archivo no se pudo leer.</p>'}
+  if(h?.app!=="honey-miel-historial"||!Array.isArray(h.V)||!Array.isArray(h.C))return $("ajImpMsg").innerHTML='<p class="due">Ese archivo no es un historial de HMAPP.</p>';
+  D.imp=D.imp||[];if(D.imp.includes(h.id))return $("ajImpMsg").innerHTML='<p class="due">Ese historial ya estaba cargado. No lo cargué otra vez para no duplicar.</p>';
+  const map={},byN={};for(const c of D.C)byN[normN(c.n)]=c;let nc=0;
+  for(const c of h.C){const k=normN(c.n);let e=byN[k];if(!e){e={id:uid(),n:String(c.n),tel:String(c.tel||""),dir:String(c.dir||""),tipo:c.tipo==="dist"?"dist":"detal"};D.C.push(e);byN[k]=e;nc++}else{if(!e.dir&&c.dir)e.dir=String(c.dir);if(!e.tel&&c.tel)e.tel=String(c.tel)}map[c.id]=e.id}
+  const pc={};for(const p of D.P)pc[p.c.toUpperCase()]=p.id;
+  for(const v of h.V)D.V.push({id:uid(),f:String(v.f),cli:map[v.cli],items:v.items.map(x=>({p:pc[String(x.c).toUpperCase()]||"",c:String(x.c),q:+x.q||0,pv:+x.pv||0,cv:+x.cv||0})),domi:String(v.domi||""),domV:+v.domV||0,pagos:(v.pagos||[]).map(p=>({f:String(p.f),v:+p.v||0,m:String(p.m||"Histórico")})),h:1});
+  D.V.sort((a,b)=>b.f.localeCompare(a.f));D.imp.push(h.id);save();
+  $("ajImpMsg").innerHTML=`<p class="ok"><b>Listo: cargué ${h.V.length.toLocaleString("es-CO")} ventas y ${nc} clientes nuevos.</b></p>`;toast("Historial cargado");
+}
+async function ajustes(){
+  const dueno=!item.drive;
+  modal(`<h2>Ajustes</h2>
+  ${dueno?`<h3>Personas con acceso</h3><p class="mute">Además de ti, solo pueden entrar las personas que agregues aquí, con su propio correo Microsoft.</p><div id="ajPer"><p class="mute">Cargando…</p></div>
+  <label for="ajMail">Dar acceso a</label><div style="display:flex;gap:8px"><input id="ajMail" type="email" placeholder="correo@ejemplo.com"><button class="btn h" type="button" id="ajInv">Dar acceso</button></div><div id="ajLink"></div>`:`<p class="mute">Entras con acceso compartido por el dueño de HMAPP.</p>`}
+  <h3 style="margin-top:20px">Clave de 6 dígitos</h3>
+  <div class="f2"><div>${pinHtml("ajP1","Nueva clave")}</div><div>${pinHtml("ajP2","Repítela")}</div></div><button class="btn g s" type="button" id="ajPin" style="margin-top:8px">Cambiar clave</button>
+  <h3 style="margin-top:20px">Importar historial</h3><p class="mute">Carga un archivo de ventas anteriores (por ejemplo HMAPP-historial-2020-2026.json). No cambia tu stock.</p><input type="file" id="ajImp" accept=".json,application/json"><div id="ajImpMsg"></div>
+  <h3 style="margin-top:20px">Copia de seguridad</h3><button class="btn g s" type="button" id="ajBak">Descargar copia de mis datos</button>
+  <div class="acts"><button class="btn g" type="button" data-close>Cerrar</button></div>`,()=>{
+    $("ajBak").addEventListener("click",copia);
+    $("ajImp").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f)importar(f)});
+    $("ajPin").addEventListener("click",async()=>{const a=$("ajP1").value;if(!/^\d{6}$/.test(a))return toast("La clave debe tener 6 números");if(a!==$("ajP2").value)return toast("Las dos claves no son iguales");const salt=uid()+uid();D.pin={s:salt,h:await sha(salt+a)};save();$("ajP1").value=$("ajP2").value="";toast("Clave cambiada")});
+    if(dueno){personas();$("ajInv").addEventListener("click",invitar)}
+  });
+}
+async function personas(){
+  try{const r=await graph(`${base(item)}/permissions`);
+    const xs=(r.value||[]).filter(p=>!(p.roles||[]).includes("owner"));
+    const nom=p=>p.grantedToV2?.user?.email||p.grantedToV2?.user?.displayName||p.grantedTo?.user?.email||p.grantedTo?.user?.displayName||p.invitation?.email||(p.link?"Cualquiera con el enlace":"Persona");
+    $("ajPer").innerHTML=xs.length?xs.map(p=>`<div class="row"><span class="grow">${esc(nom(p))}${p.inheritedFrom?' <span class="mute">(compartido en la carpeta)</span>':""}</span>${p.inheritedFrom?"":`<button class="btn del s" type="button" data-perm="${esc(p.id)}">Quitar</button>`}</div>`).join(""):'<p class="mute">Nadie más tiene acceso.</p>';
+    $("ajPer").querySelectorAll("[data-perm]").forEach(b=>b.addEventListener("click",async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent="¿Seguro?";return}try{await graph(`${base(item)}/permissions/${encodeURIComponent(b.dataset.perm)}`,{method:"DELETE"});toast("Acceso quitado");personas()}catch(e){toast("No se pudo: "+e.message)}}));
+  }catch(e){$("ajPer").innerHTML=`<p class="due">No se pudo ver quién tiene acceso: ${esc(e.message)}</p>`}
+}
+async function invitar(){
+  const m=$("ajMail").value.trim();if(!/^\S+@\S+\.\S+$/.test(m))return toast("Escribe un correo válido");
+  $("ajInv").disabled=true;
+  try{const r=await graph(`${base(item)}/invite`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({recipients:[{email:m}],roles:["write"],requireSignIn:true,sendInvitation:true,message:"Te invito a HMAPP de Honey Miel. Abre la app, inicia sesión con este correo y pega el enlace de este mensaje."})});
+    const link=r?.value?.[0]?.link?.webUrl;
+    $("ajLink").innerHTML=`<p class="ok"><b>Listo. A ${esc(m)} le llegará un correo de OneDrive con el enlace.</b></p>`+(link?`<p class="mute">También puedes mandarle este enlace por WhatsApp:</p><input readonly value="${esc(link)}" id="ajL"><button class="btn g s" type="button" id="ajCp" style="margin-top:6px">Copiar enlace</button>`:"");
+    if(link)$("ajCp").addEventListener("click",()=>{navigator.clipboard?.writeText(link).then(()=>toast("Enlace copiado"),()=>{$("ajL").select()})});
+    $("ajMail").value="";personas();
+  }catch(e){toast("No se pudo dar acceso: "+e.message)}finally{$("ajInv").disabled=false}
+}
+$("bAj").addEventListener("click",ajustes);
 $("bSync").addEventListener("click",()=>recargar(true));
 $("bOut").addEventListener("click",e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent="¿Salir? Toca otra vez";setTimeout(()=>{delete e.target.dataset.sure;e.target.textContent="Salir"},3000);return}ls.del("hm_item");pca.logoutRedirect({account:cuenta})});
 $("vMedio").innerHTML=MEDIOS.map(m=>`<option>${m}</option>`).join("");
