@@ -252,7 +252,7 @@ const hora=()=>{const d=new Date();return d.getHours()+":"+pad(d.getMinutes())};
 function gEst(t,err){$("gEst").textContent=t;$("gEst").classList.toggle("err",!!err)}
 async function token(){
   try{return(await pca.acquireTokenSilent({scopes:SCOPES,account:cuenta})).accessToken}
-  catch(e){await pca.acquireTokenRedirect({scopes:SCOPES,account:cuenta});return new Promise(()=>{})}
+  catch(e){await pca.acquireTokenRedirect({scopes:SCOPES,account:cuenta,loginHint:cuenta?.username});return new Promise(()=>{})}
 }
 async function graph(ruta,op={},n=0){
   const r=await fetch(GRAPH+ruta,{method:op.method||"GET",headers:{Authorization:"Bearer "+await token(),...(op.headers||{})},body:op.body});
@@ -390,8 +390,12 @@ async function iniciar(){
     pca=new msal.PublicClientApplication({auth:{clientId:cid,authority:"https://login.microsoftonline.com/consumers",redirectUri:location.origin+location.pathname},cache:{cacheLocation:"localStorage"}});
     await pca.initialize();const r=await pca.handleRedirectPromise();
     cuenta=r?.account||pca.getAllAccounts()[0]||null;
-  }catch(e){return pantalla("Error al iniciar sesión: "+e.message)}
-  if(!cuenta)return pantalla();
+  }catch(e){sessionStorage.setItem("hm_auto","1");return pantalla("Error al iniciar sesión: "+e.message)}
+  if(cuenta){ls.set("hm_user",cuenta.username);sessionStorage.removeItem("hm_auto")}
+  else{const u=ls.get("hm_user");
+    // Ya había entrado antes en este equipo: vuelve a entrar solo, sin pedir que elija la cuenta (una vez por apertura, para no quedar en bucle)
+    if(u&&!sessionStorage.getItem("hm_auto")){sessionStorage.setItem("hm_auto","1");$("start").hidden=false;$("stMsg").innerHTML="<p>Entrando con "+esc(u)+"…</p>";$("stBtns").innerHTML="";return pca.loginRedirect({scopes:SCOPES,loginHint:u})}
+    return pantalla()}
   conectar();
 }
 
@@ -713,7 +717,7 @@ async function invitar(){
 }
 $("bAj").addEventListener("click",ajustes);
 $("bSync").addEventListener("click",()=>recargar(true));
-$("bOut").addEventListener("click",e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent="¿Salir? Toca otra vez";setTimeout(()=>{delete e.target.dataset.sure;e.target.textContent="Salir"},3000);return}ls.del("hm_item");pca.logoutRedirect({account:cuenta})});
+$("bOut").addEventListener("click",e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent="¿Salir? Toca otra vez";setTimeout(()=>{delete e.target.dataset.sure;e.target.textContent="Salir"},3000);return}ls.del("hm_item");ls.del("hm_user");pca.logoutRedirect({account:cuenta})});
 $("vMedio").innerHTML=MEDIOS.map(m=>`<option>${m}</option>`).join("");
 function arrancar(){
   $("start").hidden=true;$("fName").textContent=cuenta?.username||"Ventas, clientes y stock";if(!pend)gEst("Al día "+hora());
