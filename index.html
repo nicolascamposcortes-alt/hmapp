@@ -740,12 +740,15 @@ async function importar(f){
   let h;try{h=JSON.parse(await f.text())}catch{return $("ajImpMsg").innerHTML='<p class="due">Ese archivo no se pudo leer.</p>'}
   if(h?.app!=="honey-miel-historial"||!Array.isArray(h.V)||!Array.isArray(h.C))return $("ajImpMsg").innerHTML='<p class="due">Ese archivo no es un historial de ventas de la app.</p>';
   D.imp=D.imp||[];if(D.imp.includes(h.id))return $("ajImpMsg").innerHTML='<p class="due">Ese historial ya estaba cargado. No lo cargué otra vez para no duplicar.</p>';
+  let nq=0;D.quitados=D.quitados||[];for(const qn of (Array.isArray(h.quitar)?h.quitar:[])){if(!D.quitados.includes(normN(qn)))D.quitados.push(normN(qn));const c=D.C.find(c=>normN(c.n)===normN(qn));if(!c)continue;const antes=D.V.length;D.V=D.V.filter(v=>!(v.cli===c.id&&v.h));nq+=antes-D.V.length;if(!D.V.some(v=>v.cli===c.id))D.C=D.C.filter(x=>x!==c)}
   const map={},byN={};for(const c of D.C)byN[normN(c.n)]=c;let nc=0;
-  for(const c of h.C){const k=normN(c.n);let e=byN[k];if(!e){e={id:uid(),n:String(c.n),tel:String(c.tel||""),dir:String(c.dir||""),tipo:c.tipo==="dist"?"dist":"detal"};D.C.push(e);byN[k]=e;nc++}else{if(!e.dir&&c.dir)e.dir=String(c.dir);if(!e.tel&&c.tel)e.tel=String(c.tel)}map[c.id]=e.id}
+  for(const c of h.C){const k=normN(c.n);if(D.quitados.includes(k))continue;let e=byN[k];if(!e){e={id:uid(),n:String(c.n),tel:String(c.tel||""),dir:String(c.dir||""),tipo:c.tipo==="dist"?"dist":"detal"};D.C.push(e);byN[k]=e;nc++}else{if(!e.dir&&c.dir)e.dir=String(c.dir);if(!e.tel&&c.tel)e.tel=String(c.tel)}map[c.id]=e.id}
   const pc={};for(const p of D.P)pc[p.c.toUpperCase()]=p.id;
-  for(const v of h.V)D.V.push({id:uid(),f:String(v.f),cli:map[v.cli],items:v.items.map(x=>({p:pc[String(x.c).toUpperCase()]||"",c:String(x.c),q:+x.q||0,pv:+x.pv||0,cv:+x.cv||0})),domi:String(v.domi||""),domV:+v.domV||0,pagos:(v.pagos||[]).map(p=>({f:String(p.f),v:+p.v||0,m:String(p.m||"Histórico")})),h:1});
+  const fuera=new Set(h.C.filter(c=>D.quitados.includes(normN(c.n))).map(c=>c.id));
+  let nv=0;for(const v of h.V)if(!fuera.has(v.cli)&&++nv)D.V.push({id:uid(),f:String(v.f),cli:map[v.cli],items:v.items.map(x=>({p:pc[String(x.c).toUpperCase()]||"",c:String(x.c),q:+x.q||0,pv:+x.pv||0,cv:+x.cv||0})),domi:String(v.domi||""),domV:+v.domV||0,pagos:(v.pagos||[]).map(p=>({f:String(p.f),v:+p.v||0,m:String(p.m||"Histórico")})),h:1});
+  let ng=0;if(Array.isArray(h.G)){D.G=D.G||[];for(const g of h.G){const v=+g.v||0;if(!(v>0)||!/^\d{4}-\d{2}-\d{2}$/.test(String(g.f)))continue;D.G.push({id:uid(),f:String(g.f),cat:String(g.cat||"Otros"),v,m:String(g.m||""),nota:String(g.nota||""),h:1});ng++}}
   D.V.sort((a,b)=>b.f.localeCompare(a.f));D.imp.push(h.id);save();
-  $("ajImpMsg").innerHTML=`<p class="ok"><b>Listo: cargué ${h.V.length.toLocaleString("es-CO")} ventas y ${nc} clientes nuevos.</b></p>`;toast("Historial cargado");
+  $("ajImpMsg").innerHTML=`<p class="ok"><b>Listo: cargué ${nv.toLocaleString("es-CO")} ventas y ${nc} clientes nuevos${ng?`, y ${ng} gastos`:""}.${nq?` Reemplacé ${nq} ventas resumidas que tenía antes.`:""}</b></p>`;toast("Datos cargados");
 }
 async function ajustes(){
   const dueno=!item.drive;
