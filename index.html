@@ -264,8 +264,10 @@ async function buscar(){
   return null;
 }
 async function leer(it){
-  const m=await graph(`/me/drive/items/${it.id}?$select=id,eTag,@microsoft.graph.downloadUrl`);
-  const r=await fetch(m["@microsoft.graph.downloadUrl"],{cache:"no-store"});if(!r.ok)throw new Error("No se pudo descargar el archivo ("+r.status+")");
+  const m=await graph(`/me/drive/items/${it.id}`);
+  const url=m["@microsoft.graph.downloadUrl"];
+  const r=url?await fetch(url,{cache:"no-store"}):await fetch(`${GRAPH}/me/drive/items/${it.id}/content`,{headers:{Authorization:"Bearer "+await token()},cache:"no-store"});
+  if(!r.ok)throw new Error("No se pudo descargar el archivo ("+r.status+")");
   const d=JSON.parse(await r.text()||"null");if(!valido(d))throw new Error("El archivo HMAPP-datos.json no tiene el formato esperado.");
   return {d,etag:m.eTag};
 }
