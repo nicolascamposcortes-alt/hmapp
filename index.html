@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>HMAPP</title>
+<title>Honey Miel</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="HMAPP">
+<meta name="apple-mobile-web-app-title" content="Honey Miel">
 <meta name="theme-color" content="#f5b400">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
@@ -115,13 +115,13 @@ dialog::backdrop{background:#0008}
 <body>
 <header><div class="top">
 <svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 36 11v18L20 38 4 29V11z" fill="#2a1a08"/><path d="M20 9 30 14.5v11L20 31 10 25.5v-11z" fill="#f5b400"/></svg>
-<div class="brand">HMAPP<small id="fName">Ventas, clientes y stock</small></div>
+<div class="brand">Honey Miel<small id="fName">Ventas, clientes y stock</small></div>
 <span class="gst" id="gEst"></span><button class="btn s" id="bXls" type="button"><span class="xl">Exportar a </span>Excel</button><button class="btn s" id="bAj" type="button">Ajustes</button><button class="btn s" id="bSync" type="button" title="Traer los últimos datos de OneDrive">Actualizar</button><button class="btn s" id="bOut" type="button">Salir</button>
 </div></header>
 
 <div class="start" id="start"><div>
 <svg width="56" height="56" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 36 11v18L20 38 4 29V11z" fill="#2a1a08"/><path d="M20 9 30 14.5v11L20 31 10 25.5v-11z" fill="#f5b400"/></svg>
-<h1>HMAPP</h1><p style="margin:-4px 0 8px;font-weight:700">Honey Miel · ventas, clientes y stock</p>
+<h1>Honey Miel</h1><p style="margin:-4px 0 8px;font-weight:700">Ventas, clientes, stock y gastos</p>
 <div id="stMsg"><p>Cargando…</p></div>
 <div id="stBtns"></div>
 <p class="mute" style="color:#5a4120;font-size:14px;margin-top:22px">Tus datos se guardan en tu OneDrive, en <b>Documentos\Honey Miel\Aplicacion\HMAPP-datos.json</b>. Los ves igual desde el PC y el iPhone, y cada cambio se guarda solo.</p>
@@ -132,6 +132,7 @@ dialog::backdrop{background:#0008}
 <button data-v="vender" class="sell" type="button"><span class="c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg></span>Vender</button>
 <button data-v="clientes" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 4a4 4 0 0 1 0 8M22 21c0-3-1.5-5-4-5.6"/></svg>Clientes</button>
 <button data-v="productos" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3h8M9 3v3l-3 4v10a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V10l-3-4V3"/><path d="M6 14h12"/></svg>Stock</button>
+<button data-v="gastos" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>Gastos</button>
 </nav>
 
 <main>
@@ -206,6 +207,18 @@ dialog::backdrop{background:#0008}
 <div class="scroll"><table><thead><tr><th>Producto</th><th class="n">Precio</th><th class="n">Costo</th><th class="n">Margen</th><th class="n">Stock</th><th class="n">Mínimo</th><th></th></tr></thead><tbody id="pBody"></tbody></table></div>
 <p class="note">Los productos de distribuidor pueden compartir el stock con su producto de detal (por ejemplo, MID-280 con MI-280): tócalo para cambiarlo.</p>
 </section>
+
+<section id="gastos">
+<div class="bar"><h2>Gastos</h2><button class="btn h s" type="button" id="gNew">+ Nuevo gasto</button></div>
+<div class="f2" style="margin-bottom:10px">
+<div><label for="gAno">Año</label><select id="gAno"></select></div>
+<div><label for="gMes">Mes</label><select id="gMes"></select></div>
+<div><label for="gCat">Categoría</label><select id="gCat"></select></div>
+</div>
+<p class="mute" id="gSum"></p>
+<div class="grid" style="margin-bottom:14px"><div class="box"><h3 style="margin-bottom:6px">Por categoría</h3><div class="bars" id="gByCat"></div></div></div>
+<table class="stack"><thead><tr><th>Fecha</th><th>Categoría</th><th>Detalle</th><th>Medio</th><th class="n">Valor</th><th></th></tr></thead><tbody id="gBody"></tbody></table>
+</section>
 </main>
 
 <datalist id="dlCli"></datalist><datalist id="dlDomi"></datalist>
@@ -219,7 +232,7 @@ dialog::backdrop{background:#0008}
 {
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const cop=n=>"$"+Math.round(+n||0).toLocaleString("es-CO");
+const cop=n=>{n=Math.round(+n||0);return (n<0?"-$":"$")+Math.abs(n).toLocaleString("es-CO")};
 const miles=n=>Math.round(+n||0).toLocaleString("es-CO");
 const num=v=>+String(v||"").replace(/\D/g,"")||0;
 document.addEventListener("input",e=>{const t=e.target;if(t.classList?.contains("money")){const d=t.value.replace(/\D/g,"");t.value=d?(+d).toLocaleString("es-CO"):""}},true);
@@ -231,6 +244,8 @@ const pd=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
 const fCorta=s=>{const d=pd(s);return d.getDate()+" "+MESES[d.getMonth()].slice(0,3).toLowerCase()};
 const dias=s=>Math.round((pd(hoy())-pd(s))/864e5);
 const uid=()=>Math.random().toString(36).slice(2,9);
+const zoomAct=()=>{const z=+ls.get("hm_zoom");return z>=.6&&z<=1.6?z:1};
+function ponerZoom(z){z=Math.round(Math.min(1.5,Math.max(.7,z))*10)/10;ls.set("hm_zoom",z);document.documentElement.style.zoom=z===1?"":String(z)}
 const MEDIOS=["Nequi","Davi-Plata","Efectivo","Transferencia"];
 
 /* ---------- datos iniciales (precios y costos de la hoja Listas) ---------- */
@@ -247,6 +262,7 @@ let D=null;
 const GRAPH="https://graph.microsoft.com/v1.0",SCOPES=["User.Read","Files.ReadWrite.All"],NOMBRE="HMAPP-datos.json";
 const CARPETAS=["Documentos/Honey Miel/Aplicacion","Documents/Honey Miel/Aplicacion"];
 const ls={get(k){try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
+ponerZoom(zoomAct());
 let pca=null,cuenta=null,item=ls.get("hm_item");
 const hora=()=>{const d=new Date();return d.getHours()+":"+pad(d.getMinutes())};
 function gEst(t,err){$("gEst").textContent=t;$("gEst").classList.toggle("err",!!err)}
@@ -332,7 +348,7 @@ async function conectar(){
 }
 function sinAcceso(err){
   $("start").hidden=false;
-  $("stMsg").innerHTML=(err?`<p class="due" style="background:#fff;padding:8px 12px;border-radius:10px"><b>${esc(err)}</b></p>`:"")+`<p><b>La cuenta ${esc(cuenta?.username||"")} no tiene acceso a HMAPP.</b></p><p>Si el dueño te dio acceso, te llegó un correo de OneDrive con un enlace. Cópialo y pégalo aquí:</p><input id="stLink" placeholder="https://1drv.ms/...">`;
+  $("stMsg").innerHTML=(err?`<p class="due" style="background:#fff;padding:8px 12px;border-radius:10px"><b>${esc(err)}</b></p>`:"")+`<p><b>La cuenta ${esc(cuenta?.username||"")} no tiene acceso a Honey Miel.</b></p><p>Si el dueño te dio acceso, te llegó un correo de OneDrive con un enlace. Cópialo y pégalo aquí:</p><input id="stLink" placeholder="https://1drv.ms/...">`;
   $("stBtns").innerHTML='<button class="btn" type="button" id="stLinkOk">Entrar con el enlace</button><button class="btn g" type="button" id="stOut">Usar otra cuenta</button>';
   $("stLinkOk").addEventListener("click",()=>canjear($("stLink").value.trim()));
   $("stOut").addEventListener("click",()=>{ls.del("hm_item");pca.logoutRedirect({account:cuenta})});
@@ -352,24 +368,28 @@ async function canjear(url){
 /* ---------- clave de 6 dígitos ---------- */
 async function sha(t){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
 let arrancada=false,fallos=0,ocultaDesde=0;
+const PIN_MS=24*3600e3; // la clave se recuerda en este equipo por 24 horas
+const pinVale=()=>{const r=ls.get("hm_pinok");return !!(r&&D.pin&&r.h===D.pin.h&&Date.now()-r.t<PIN_MS)};
+const pinRecordar=()=>ls.set("hm_pinok",{t:Date.now(),h:D.pin.h});
 function pinHtml(id,ph){return `<input id="${id}" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="${ph}" style="font-size:28px;letter-spacing:.5em;text-align:center">`}
 function pedirPin(){
   $("start").hidden=false;
   if(!D.pin){
-    $("stMsg").innerHTML="<p><b>Crea la clave de 6 dígitos de HMAPP.</b> La pedirá cada vez que alguien abra la app. Es la misma para ti y tu esposa.</p>"+pinHtml("pin1","Clave")+'<div style="height:10px"></div>'+pinHtml("pin2","Repítela");
+    $("stMsg").innerHTML="<p><b>Crea la clave de 6 dígitos de la app.</b> La pedirá una vez al día en cada celular o computador. Es la misma para ti y tu esposa.</p>"+pinHtml("pin1","Clave")+'<div style="height:10px"></div>'+pinHtml("pin2","Repítela");
     $("stBtns").innerHTML='<button class="btn" type="button" id="pinOk">Guardar clave</button>';
     $("pinOk").addEventListener("click",async()=>{const a=$("pin1").value,b=$("pin2").value;if(!/^\d{6}$/.test(a))return toast("La clave debe tener 6 números");if(a!==b)return toast("Las dos claves no son iguales");
-      const salt=uid()+uid();D.pin={s:salt,h:await sha(salt+a)};save();abrirApp()});
+      const salt=uid()+uid();D.pin={s:salt,h:await sha(salt+a)};pinRecordar();save();abrirApp()});
     return;
   }
+  if(pinVale())return abrirApp();
   $("stMsg").innerHTML="<p>Escribe la clave de 6 dígitos.</p>"+pinHtml("pin1","••••••");
   $("stBtns").innerHTML='<button class="btn" type="button" id="pinOk">Entrar</button>';
   const ok=async()=>{if(Date.now()<fallos)return toast("Espera unos segundos e intenta de nuevo");
-    if(await sha(D.pin.s+$("pin1").value)===D.pin.h){abrirApp()}else{$("pin1").value="";const n=(+$("pin1").dataset.n||0)+1;$("pin1").dataset.n=n;if(n>=5){fallos=Date.now()+30000;$("pin1").dataset.n=0;toast("Clave incorrecta 5 veces. Espera 30 segundos.")}else toast("Clave incorrecta")}};
+    if(await sha(D.pin.s+$("pin1").value)===D.pin.h){pinRecordar();abrirApp()}else{$("pin1").value="";const n=(+$("pin1").dataset.n||0)+1;$("pin1").dataset.n=n;if(n>=5){fallos=Date.now()+30000;$("pin1").dataset.n=0;toast("Clave incorrecta 5 veces. Espera 30 segundos.")}else toast("Clave incorrecta")}};
   $("pinOk").addEventListener("click",ok);$("pin1").addEventListener("input",e=>{if(e.target.value.length===6)ok()});$("pin1").focus();
 }
 function abrirApp(){if(arrancada){$("start").hidden=true;recargar()}else{arrancada=true;arrancar()}}
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")ocultaDesde=Date.now();else if(arrancada&&D&&D.pin&&ocultaDesde&&Date.now()-ocultaDesde>3*60e3){if($("dlg").open)$("dlg").close();pedirPin()}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")ocultaDesde=Date.now();else if(arrancada&&D&&D.pin&&ocultaDesde&&Date.now()-ocultaDesde>3*60e3&&!pinVale()){if($("dlg").open)$("dlg").close();pedirPin()}});
 function pantalla(err){
   $("start").hidden=false;
   const cid=window.HM_CLIENT_ID||ls.get("hm_cid");
@@ -431,8 +451,9 @@ function rInicio(){
   const und=vm.reduce((a,v)=>a+v.items.reduce((b,x)=>b+x.q,0),0);
     $("hTitle").textContent=`${MESES[d.getMonth()]}: ${cop(vt)} vendidos y ${cop(debe)} por cobrar`;
   $("hSub").textContent=`${vm.length} ventas este mes, frente a ${cop(pt)} en todo ${MESES[(d.getMonth()+11)%12].toLowerCase()}. ${deu.length} clientes te deben.`;
+  const gm=(D.G||[]).filter(g=>mesDe(g.f)===mk).reduce((a,g)=>a+g.v,0);
   $("kpis").innerHTML=[
-    [cop(vt),"Ventas del mes"],[cop(mg),`Margen del mes (${vt?Math.round(mg/vt*100):0}%)`],[und,"Unidades vendidas"],[cop(debe),`Por cobrar, ${deu.length} clientes`,"due"]
+    [cop(vt),"Ventas del mes"],[cop(mg),`Margen del mes (${vt?Math.round(mg/vt*100):0}%)`],[cop(gm),"Gastos del mes"],[cop(mg-gm),"Utilidad del mes (margen − gastos)",mg-gm<0?"due":""],[und,"Unidades vendidas"],[cop(debe),`Por cobrar, ${deu.length} clientes`,"due"]
   ].map(([b,t,c])=>`<div class="kpi ${c||""}"><b>${b}</b><span>${t}</span></div>`).join("");
   $("dueTot").textContent=cop(debe);
   $("dueList").innerHTML=deu.length?deu.slice(0,6).map(o=>`<div class="row"><div class="grow"><b>${esc(cli(o.id).n)}</b><div class="mute">${o.n} venta${o.n>1?"s":""} · la más antigua hace ${dias(o.old)} días</div></div><b class="due">${cop(o.s)}</b><button class="btn s" data-pay="${o.id}" type="button">Cobrar</button></div>`).join(""):'<p class="empty">Nadie te debe. ¡Bien!</p>';
@@ -642,12 +663,55 @@ document.addEventListener("click",e=>{
   const i=e.target.closest("[data-in]");if(i)return entrada(i.dataset.in);
   const g=e.target.closest("[data-go]");if(g)return go(g.dataset.go);
 });
+/* ---------- gastos ---------- */
+const CATS=["Planilla","Aporte casa","Ahorro Honey Miel","Facturación electrónica","Mercadeo / Canva","Papelería","Salario","Gasolina","Fletes","Seguro de Vida","Spotify","Apple","Celular","Otros","Diezmo"];
+const GMED=["Efectivo","Nequi","Davi-Plata","Transferencia","Tarjeta"];
+function rGastos(){
+  const G=D.G||[];const ys=[...new Set([hoy().slice(0,4),...G.map(g=>g.f.slice(0,4))])].sort().reverse(),first=!$("gMes").dataset.t;
+  const ya=$("gAno").value;$("gAno").innerHTML='<option value="">Todos los años</option>'+ys.map(y=>`<option value="${y}">${y}</option>`).join("");
+  $("gAno").value=first?hoy().slice(0,4):(ys.includes(ya)?ya:"");const y=$("gAno").value;
+  const ks=[...new Set([...(y===hoy().slice(0,4)?[mesDe(hoy())]:[]),...G.filter(g=>!y||g.f.startsWith(y)).map(g=>mesDe(g.f))])].sort().reverse();const cur=$("gMes").value;
+  $("gMes").innerHTML='<option value="">'+(y?"Todo "+y:"Todos los meses")+'</option>'+ks.map(k=>`<option value="${k}">${nomMes(k)}</option>`).join("");
+  $("gMes").value=first?mesDe(hoy()):(ks.includes(cur)?cur:"");$("gMes").dataset.t=1;
+  const cc=$("gCat").value;$("gCat").innerHTML='<option value="">Todas</option>'+CATS.map(c=>`<option>${esc(c)}</option>`).join("");$("gCat").value=cc;
+  const m=$("gMes").value,c=$("gCat").value;
+  const rows=G.filter(g=>(!y||g.f.startsWith(y))&&(!m||mesDe(g.f)===m)&&(!c||g.cat===c)).sort((a,b)=>b.f.localeCompare(a.f));
+  const t=rows.reduce((a,g)=>a+g.v,0);
+  $("gSum").textContent=`${rows.length} gasto${rows.length===1?"":"s"} · ${cop(t)}`;
+  const bc={};for(const g of rows)bc[g.cat]=(bc[g.cat]||0)+g.v;
+  $("gByCat").innerHTML=rows.length?barras(Object.entries(bc).sort((a,b)=>b[1]-a[1]),cop):'<p class="empty">No hay gastos en este periodo.</p>';
+  $("gBody").innerHTML=rows.length?rows.map(g=>`<tr data-g="${g.id}"><td>${fCorta(g.f)} ${g.f.slice(0,4)}</td><td><b>${esc(g.cat)}</b></td><td>${esc(g.nota||"")}</td><td>${esc(g.m||"")}</td><td class="n"><b>${cop(g.v)}</b></td><td class="n"><button class="btn del s" type="button" data-delg="${g.id}">Eliminar</button></td></tr>`).join(""):'<tr><td colspan="6" class="empty">No hay gastos con estos filtros. Toca “+ Nuevo gasto”.</td></tr>';
+}
+$("gAno").addEventListener("input",()=>{$("gMes").value="";rGastos()});
+["gMes","gCat"].forEach(i=>$(i).addEventListener("input",rGastos));
+$("gNew").addEventListener("click",()=>editGasto());
+$("gBody").addEventListener("click",e=>{const d=e.target.closest("[data-delg]");if(d)return borrarGasto(d.dataset.delg);const tr=e.target.closest("tr[data-g]");if(tr)editGasto(tr.dataset.g)});
+function editGasto(id){
+  const g=id?(D.G||[]).find(x=>x.id===id):{f:hoy(),cat:$("gCat").value||CATS[0],v:"",m:"Efectivo",nota:""};if(!g)return;
+  modal(`<h2>${id?"Editar gasto":"Nuevo gasto"}</h2>
+  <div class="f2"><div><label for="geF">Fecha</label><input id="geF" type="date" value="${g.f}"></div><div><label for="geC">Categoría</label><select id="geC">${CATS.map(c=>`<option ${c===g.cat?"selected":""}>${esc(c)}</option>`).join("")}</select></div></div>
+  <div class="f2"><div><label for="geV">Valor</label><input id="geV" class="money" type="text" inputmode="numeric" value="${g.v?miles(g.v):""}" placeholder="0"></div><div><label for="geM">Medio de pago</label><select id="geM">${GMED.map(m=>`<option ${m===g.m?"selected":""}>${m}</option>`).join("")}</select></div></div>
+  <label for="geN">Detalle (opcional)</label><input id="geN" value="${esc(g.nota||"")}" placeholder="Ej: gasolina domicilios semana">
+  <div class="acts"><button class="btn g" type="button" data-close>Cancelar</button><button class="btn h" type="button" id="geOk">Guardar</button></div>`,()=>{
+    $("geOk").addEventListener("click",()=>{const v=num($("geV").value),f=$("geF").value;if(!f)return toast("Escribe la fecha");if(!(v>0))return toast("Escribe el valor del gasto");
+      const n={f,cat:$("geC").value,v,m:$("geM").value,nota:$("geN").value.trim()};D.G=D.G||[];
+      if(id)Object.assign(g,n);else D.G.push({id:uid(),...n});save();cerrar();toast(id?"Gasto actualizado":`Gasto guardado: ${cop(v)}`)});
+    if(!id)$("geV").focus();
+  });
+}
+function borrarGasto(id){
+  const g=(D.G||[]).find(x=>x.id===id);if(!g)return;
+  modal(`<h2>¿Eliminar este gasto?</h2><p><b>${esc(g.cat)}</b> · ${fCorta(g.f)} ${g.f.slice(0,4)} · ${cop(g.v)}</p>${g.nota?`<p class="mute">${esc(g.nota)}</p>`:""}<p>Esto no se puede deshacer.</p>
+  <div class="acts"><button class="btn g" type="button" data-close>No, cancelar</button><button class="btn del" type="button" id="bgOk">Sí, eliminar</button></div>`,()=>{
+    $("bgOk").addEventListener("click",()=>{D.G=D.G.filter(x=>x!==g);save();cerrar();toast("Gasto eliminado")});
+  });
+}
 let view="inicio";
 function render(){
   if(!D)return;
   $("dlCli").innerHTML=D.C.map(c=>`<option value="${esc(c.n)}">`).join("");
   $("dlDomi").innerHTML=[...new Set(D.V.map(v=>v.domi).filter(Boolean))].map(d=>`<option value="${esc(d)}">`).join("");
-  ({inicio:rInicio,ventas:rVentas,clientes:rClientes,productos:rProductos,vender:calc})[view]?.();
+  ({inicio:rInicio,ventas:rVentas,clientes:rClientes,productos:rProductos,gastos:rGastos,vender:calc})[view]?.();
 }
 function go(v){view=v;for(const s of document.querySelectorAll("main section"))s.classList.toggle("on",s.id===v);for(const b of $("nav").children)b.toggleAttribute("aria-current",false),b.dataset.v===v&&b.setAttribute("aria-current","page");if(location.hash.slice(1)!==v)history.replaceState(null,"","#"+v);render();scrollTo(0,0)}
 $("nav").addEventListener("click",e=>{const b=e.target.closest("button");if(b)go(b.dataset.v)});
@@ -661,18 +725,19 @@ function exportar(){
   const cl=D.C.map(c=>{const v=D.V.filter(v=>v.cli===c.id);return{Cliente:c.n,"Teléfono":c.tel||"","Dirección":c.dir||"",Tipo:c.tipo==="dist"?"Distribuidor":"Detal",Compras:v.length,"Total comprado":v.reduce((a,x)=>a+tot(x),0),Debe:v.reduce((a,x)=>a+saldo(x),0)}});
   const st=D.P.map(p=>({Producto:p.c,Tipo:p.tipo==="dist"?"Distribuidor":"Detal",PV:p.pv,CV:p.cv,Stock:stk(p),"Mínimo":holder(p)===p?p.min:"","Comparte stock con":holder(p)!==p?holder(p).c:""}));
   const pg=[];for(const v of D.V)for(const p of v.pagos)pg.push({Fecha:pd(p.f),Cliente:cli(v.cli).n,"Fecha venta":pd(v.f),Valor:p.v,Medio:p.m});pg.sort((a,b)=>a.Fecha-b.Fecha);
+  const gs=[...(D.G||[])].sort((a,b)=>a.f.localeCompare(b.f)).map(g=>({Fecha:pd(g.f),Mes:MESES[pd(g.f).getMonth()],"Año":+g.f.slice(0,4),"Categoría":g.cat,Detalle:g.nota||"",Medio:g.m||"",Valor:g.v}));
   const wb=XLSX.utils.book_new();
   const add=(n,r,w)=>{const ws=XLSX.utils.json_to_sheet(r.length?r:[{}],{cellDates:true,dateNF:"dd/mm/yyyy"});for(const k in ws){const c=ws[k];if(k[0]!=="!"&&c.t==="n"&&Math.abs(c.v)>=1000)c.z="#,##0"}ws["!cols"]=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)};
-  add("Ventas",rows,[11,24,24,11,5,9,12,14,11,14,11,9,12]);add("Por cobrar",deu,[24,14,13,10,12,14,6]);add("Clientes",cl,[24,14,24,13,9,14,12]);add("Stock",st,[11,13,9,9,8,8,16]);add("Pagos",pg,[11,24,11,11,13]);
-  XLSX.writeFile(wb,`HMAPP ventas ${hoy()}.xlsx`,{cellDates:true});
+  add("Ventas",rows,[11,24,24,11,5,9,12,14,11,14,11,9,12]);add("Por cobrar",deu,[24,14,13,10,12,14,6]);add("Clientes",cl,[24,14,24,13,9,14,12]);add("Stock",st,[11,13,9,9,8,8,16]);add("Pagos",pg,[11,24,11,11,13]);add("Gastos",gs,[11,11,6,22,28,13,12]);
+  XLSX.writeFile(wb,`Honey Miel ${hoy()}.xlsx`,{cellDates:true});
   toast("Excel descargado");
 }
 $("bXls").addEventListener("click",exportar);
-function copia(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:"application/json"}));a.download=`HMAPP-copia-${hoy()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast("Copia descargada")}
+function copia(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:"application/json"}));a.download=`Honey Miel copia ${hoy()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast("Copia descargada")}
 const normN=n=>String(n||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();
 async function importar(f){
   let h;try{h=JSON.parse(await f.text())}catch{return $("ajImpMsg").innerHTML='<p class="due">Ese archivo no se pudo leer.</p>'}
-  if(h?.app!=="honey-miel-historial"||!Array.isArray(h.V)||!Array.isArray(h.C))return $("ajImpMsg").innerHTML='<p class="due">Ese archivo no es un historial de HMAPP.</p>';
+  if(h?.app!=="honey-miel-historial"||!Array.isArray(h.V)||!Array.isArray(h.C))return $("ajImpMsg").innerHTML='<p class="due">Ese archivo no es un historial de ventas de la app.</p>';
   D.imp=D.imp||[];if(D.imp.includes(h.id))return $("ajImpMsg").innerHTML='<p class="due">Ese historial ya estaba cargado. No lo cargué otra vez para no duplicar.</p>';
   const map={},byN={};for(const c of D.C)byN[normN(c.n)]=c;let nc=0;
   for(const c of h.C){const k=normN(c.n);let e=byN[k];if(!e){e={id:uid(),n:String(c.n),tel:String(c.tel||""),dir:String(c.dir||""),tipo:c.tipo==="dist"?"dist":"detal"};D.C.push(e);byN[k]=e;nc++}else{if(!e.dir&&c.dir)e.dir=String(c.dir);if(!e.tel&&c.tel)e.tel=String(c.tel)}map[c.id]=e.id}
@@ -685,15 +750,19 @@ async function ajustes(){
   const dueno=!item.drive;
   modal(`<h2>Ajustes</h2>
   ${dueno?`<h3>Personas con acceso</h3><p class="mute">Además de ti, solo pueden entrar las personas que agregues aquí, con su propio correo Microsoft.</p><div id="ajPer"><p class="mute">Cargando…</p></div>
-  <label for="ajMail">Dar acceso a</label><div style="display:flex;gap:8px"><input id="ajMail" type="email" placeholder="correo@ejemplo.com"><button class="btn h" type="button" id="ajInv">Dar acceso</button></div><div id="ajLink"></div>`:`<p class="mute">Entras con acceso compartido por el dueño de HMAPP.</p>`}
+  <label for="ajMail">Dar acceso a</label><div style="display:flex;gap:8px"><input id="ajMail" type="email" placeholder="correo@ejemplo.com"><button class="btn h" type="button" id="ajInv">Dar acceso</button></div><div id="ajLink"></div>`:`<p class="mute">Entras con acceso compartido por el dueño de la app.</p>`}
+  <h3 style="margin-top:20px">Tamaño de letra</h3><p class="mute">Solo cambia en este equipo.</p>
+  <div style="display:flex;gap:8px;align-items:center"><button class="btn g s" type="button" id="ajZm" aria-label="Letra más pequeña">A−</button><b id="ajZv" style="min-width:60px;text-align:center"></b><button class="btn g s" type="button" id="ajZp" aria-label="Letra más grande">A+</button><button class="btn g s" type="button" id="ajZr">Normal</button></div>
   <h3 style="margin-top:20px">Clave de 6 dígitos</h3>
   <div class="f2"><div>${pinHtml("ajP1","Nueva clave")}</div><div>${pinHtml("ajP2","Repítela")}</div></div><button class="btn g s" type="button" id="ajPin" style="margin-top:8px">Cambiar clave</button>
   <h3 style="margin-top:20px">Importar historial</h3><p class="mute">Carga un archivo de ventas anteriores (por ejemplo HMAPP-historial-2020-2026.json). No cambia tu stock.</p><input type="file" id="ajImp" accept=".json,application/json"><div id="ajImpMsg"></div>
   <h3 style="margin-top:20px">Copia de seguridad</h3><button class="btn g s" type="button" id="ajBak">Descargar copia de mis datos</button>
   <div class="acts"><button class="btn g" type="button" data-close>Cerrar</button></div>`,()=>{
     $("ajBak").addEventListener("click",copia);
+    const zv=()=>$("ajZv").textContent=Math.round(zoomAct()*100)+"%";zv();
+    $("ajZm").addEventListener("click",()=>{ponerZoom(zoomAct()-.1);zv()});$("ajZp").addEventListener("click",()=>{ponerZoom(zoomAct()+.1);zv()});$("ajZr").addEventListener("click",()=>{ponerZoom(1);zv()});
     $("ajImp").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f)importar(f)});
-    $("ajPin").addEventListener("click",async()=>{const a=$("ajP1").value;if(!/^\d{6}$/.test(a))return toast("La clave debe tener 6 números");if(a!==$("ajP2").value)return toast("Las dos claves no son iguales");const salt=uid()+uid();D.pin={s:salt,h:await sha(salt+a)};save();$("ajP1").value=$("ajP2").value="";toast("Clave cambiada")});
+    $("ajPin").addEventListener("click",async()=>{const a=$("ajP1").value;if(!/^\d{6}$/.test(a))return toast("La clave debe tener 6 números");if(a!==$("ajP2").value)return toast("Las dos claves no son iguales");const salt=uid()+uid();D.pin={s:salt,h:await sha(salt+a)};pinRecordar();save();$("ajP1").value=$("ajP2").value="";toast("Clave cambiada")});
     if(dueno){personas();$("ajInv").addEventListener("click",invitar)}
   });
 }
@@ -717,7 +786,7 @@ async function invitar(){
 }
 $("bAj").addEventListener("click",ajustes);
 $("bSync").addEventListener("click",()=>recargar(true));
-$("bOut").addEventListener("click",e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent="¿Salir? Toca otra vez";setTimeout(()=>{delete e.target.dataset.sure;e.target.textContent="Salir"},3000);return}ls.del("hm_item");ls.del("hm_user");pca.logoutRedirect({account:cuenta})});
+$("bOut").addEventListener("click",e=>{if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent="¿Salir? Toca otra vez";setTimeout(()=>{delete e.target.dataset.sure;e.target.textContent="Salir"},3000);return}ls.del("hm_item");ls.del("hm_user");ls.del("hm_pinok");pca.logoutRedirect({account:cuenta})});
 $("vMedio").innerHTML=MEDIOS.map(m=>`<option>${m}</option>`).join("");
 function arrancar(){
   $("start").hidden=true;$("fName").textContent=cuenta?.username||"Ventas, clientes y stock";if(!pend)gEst("Al día "+hora());

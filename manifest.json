@@ -1,6 +1,6 @@
 {
-  "name": "HMAPP · Honey Miel",
-  "short_name": "HMAPP",
+  "name": "Honey Miel",
+  "short_name": "Honey Miel",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
