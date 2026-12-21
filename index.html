@@ -184,6 +184,7 @@ dialog::backdrop{background:#0008}
 <section id="ventas">
 <div class="bar"><h2>Ventas</h2><button class="btn h s" type="button" data-go="vender">+ Nueva venta</button></div>
 <div class="f2" style="margin-bottom:10px">
+<div><label for="sAno">Año</label><select id="sAno"></select></div>
 <div><label for="sMes">Mes</label><select id="sMes"></select></div>
 <div><label for="sEst">Estado</label><select id="sEst"><option value="">Todas</option><option value="debe">Con saldo pendiente</option><option value="pagado">Pagadas</option></select></div>
 <div><label for="sQ">Buscar</label><input id="sQ" type="search" placeholder="Cliente o producto"></div>
@@ -519,14 +520,18 @@ $("fVenta").addEventListener("submit",e=>{
 
 /* ---------- ventas ---------- */
 function rVentas(){
-  const ks=[...new Set(D.V.map(v=>mesDe(v.f)))].sort().reverse();const cur=$("sMes").value;
-  $("sMes").innerHTML='<option value="">Todos los meses</option>'+ks.map(k=>`<option value="${k}">${nomMes(k)}</option>`).join("");
-  $("sMes").value=ks.includes(cur)||cur===""&&$("sMes").dataset.t?cur:(ks[0]||"");$("sMes").dataset.t=1;
+  const ys=[...new Set(D.V.map(v=>v.f.slice(0,4)))].sort().reverse(),first=!$("sMes").dataset.t;
+  const ya=$("sAno").value;$("sAno").innerHTML='<option value="">Todos los años</option>'+ys.map(y=>`<option value="${y}">${y}</option>`).join("");
+  $("sAno").value=first?(ys[0]||""):(ys.includes(ya)?ya:"");const y=$("sAno").value;
+  const ks=[...new Set(D.V.filter(v=>!y||v.f.startsWith(y)).map(v=>mesDe(v.f)))].sort().reverse();const cur=$("sMes").value;
+  $("sMes").innerHTML='<option value="">'+(y?"Todo "+y:"Todos los meses")+'</option>'+ks.map(k=>`<option value="${k}">${nomMes(k)}</option>`).join("");
+  $("sMes").value=first?(ks[0]||""):(ks.includes(cur)?cur:"");$("sMes").dataset.t=1;
   const m=$("sMes").value,e=$("sEst").value,q=$("sQ").value.trim().toLowerCase();
-  const rows=D.V.filter(v=>(!m||mesDe(v.f)===m)&&(!e||(e==="debe"?saldo(v)>0:!saldo(v)))&&(!q||cli(v.cli).n.toLowerCase().includes(q)||v.items.some(x=>x.c.toLowerCase().includes(q))));
+  const rows=D.V.filter(v=>(!y||v.f.startsWith(y))&&(!m||mesDe(v.f)===m)&&(!e||(e==="debe"?saldo(v)>0:!saldo(v)))&&(!q||cli(v.cli).n.toLowerCase().includes(q)||v.items.some(x=>x.c.toLowerCase().includes(q))));
   $("sSum").textContent=`${rows.length} ventas · ${cop(rows.reduce((a,v)=>a+tot(v),0))} · saldo pendiente ${cop(rows.reduce((a,v)=>a+saldo(v),0))}`;
-  $("sBody").innerHTML=rows.length?rows.map(v=>`<tr data-v="${v.id}"><td>${fCorta(v.f)}</td><td><b>${esc(cli(v.cli).n)}</b></td><td>${v.items.map(x=>esc(x.q+" × "+x.c)).join(", ")}</td><td class="n">${cop(tot(v))}</td><td class="n">${saldo(v)?`<span class="due">${cop(saldo(v))}</span>`:""} ${pill(v)}</td><td class="n"><button class="btn del s" type="button" data-delv="${v.id}">Eliminar</button></td></tr>`).join(""):'<tr><td colspan="6" class="empty">No hay ventas con estos filtros.</td></tr>';
+  $("sBody").innerHTML=rows.length?rows.map(v=>`<tr data-v="${v.id}"><td>${fCorta(v.f)} ${v.f.slice(0,4)}</td><td><b>${esc(cli(v.cli).n)}</b></td><td>${v.items.map(x=>esc(x.q+" × "+x.c)).join(", ")}</td><td class="n">${cop(tot(v))}</td><td class="n">${saldo(v)?`<span class="due">${cop(saldo(v))}</span>`:""} ${pill(v)}</td><td class="n"><button class="btn del s" type="button" data-delv="${v.id}">Eliminar</button></td></tr>`).join(""):'<tr><td colspan="6" class="empty">No hay ventas con estos filtros.</td></tr>';
 }
+$("sAno").addEventListener("input",()=>{$("sMes").value="";rVentas()});
 ["sMes","sEst","sQ"].forEach(i=>$(i).addEventListener("input",rVentas));
 $("sBody").addEventListener("click",e=>{const dv=e.target.closest("[data-delv]");if(dv)return borrarVenta(dv.dataset.delv);const tr=e.target.closest("tr[data-v]");if(tr)verVenta(tr.dataset.v)});
 
