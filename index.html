@@ -40,6 +40,7 @@ main{max-width:1180px;margin:auto;padding:0 18px}
 section{display:none}section.on{display:block}
 .hero{background:var(--honey);color:var(--brown);margin:0 calc(50% - 50vw);padding:8px max(18px,calc(50vw - 572px)) 28px}
 .hero p{margin:6px 0 18px;font-size:17px;max-width:60ch}
+.pill.fe{background:#e7f0ff;color:#1d4ed8;font-size:11px;padding:1px 6px;vertical-align:middle}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
 .kpi{background:#fff8e0;border-radius:14px;padding:14px 16px;color:var(--brown)}
 .kpi b{display:block;font:800 clamp(22px,4vw,30px)/1.1 Outfit}
@@ -197,8 +198,9 @@ dialog::backdrop{background:#0008}
 
 <section id="clientes">
 <div class="bar"><h2>Clientes</h2><button class="btn h s" type="button" id="cNew">+ Nuevo cliente</button></div>
-<div class="f2" style="margin-bottom:10px"><div><label for="cQ">Buscar</label><input id="cQ" type="search" placeholder="Nombre o teléfono"></div>
+<div class="f2" style="margin-bottom:10px"><div><label for="cQ">Buscar</label><input id="cQ" type="search" placeholder="Nombre, teléfono o cédula/NIT"></div>
 <div><label for="cOrd">Ordenar por</label><select id="cOrd"><option value="saldo">Saldo pendiente</option><option value="total">Total comprado</option><option value="ult">Última compra</option><option value="n">Nombre</option></select></div></div>
+<label style="display:flex;gap:8px;align-items:center;font-weight:600;margin:-2px 0 10px"><input type="checkbox" id="cFe" style="width:auto"> Solo los que piden factura electrónica</label>
 <table class="stack"><thead><tr><th>Cliente</th><th>Tipo</th><th>Teléfono</th><th class="n">Compras</th><th class="n">Total comprado</th><th class="n">Debe</th><th></th></tr></thead><tbody id="cBody"></tbody></table>
 </section>
 
@@ -598,11 +600,11 @@ function cobrar(cid){
 /* ---------- clientes ---------- */
 function rClientes(){
   const q=$("cQ").value.trim().toLowerCase(),o=$("cOrd").value;
-  const rows=D.C.filter(c=>!q||c.n.toLowerCase().includes(q)||(c.tel||"").includes(q)).map(c=>{const vs=D.V.filter(v=>v.cli===c.id);return{c,n:vs.length,t:vs.reduce((a,v)=>a+tot(v),0),s:vs.reduce((a,v)=>a+saldo(v),0),u:vs[0]?.f||""}});
+  const fe=$("cFe").checked;const rows=D.C.filter(c=>(!fe||c.fe)&&(!q||c.n.toLowerCase().includes(q)||(c.tel||"").includes(q)||(c.nid||"").includes(q)||(c.rs||"").toLowerCase().includes(q))).map(c=>{const vs=D.V.filter(v=>v.cli===c.id);return{c,n:vs.length,t:vs.reduce((a,v)=>a+tot(v),0),s:vs.reduce((a,v)=>a+saldo(v),0),u:vs[0]?.f||""}});
   rows.sort(o==="n"?(a,b)=>a.c.n.localeCompare(b.c.n):o==="ult"?(a,b)=>b.u.localeCompare(a.u):(a,b)=>b[o==="saldo"?"s":"t"]-a[o==="saldo"?"s":"t"]||b.t-a.t);
-  $("cBody").innerHTML=rows.map(r=>`<tr data-c="${r.c.id}"><td><b>${esc(r.c.n)}</b>${r.u?`<div class="mute">Última compra ${fCorta(r.u)}</div>`:""}</td><td>${r.c.tipo==="dist"?"Distribuidor":"Detal"}</td><td>${esc(r.c.tel)}</td><td class="n">${r.n}</td><td class="n">${cop(r.t)}</td><td class="n">${r.s?`<b class="due">${cop(r.s)}</b>`:'<span class="ok">Al día</span>'}</td><td class="n"><button class="btn del s" type="button" data-delc="${r.c.id}">Eliminar</button></td></tr>`).join("");
+  $("cBody").innerHTML=rows.map(r=>`<tr data-c="${r.c.id}"><td><b>${esc(r.c.n)}</b>${r.c.fe?' <span class="pill fe" title="Pide factura electrónica">FE</span>':""}${r.c.fe&&r.c.nid?`<div class="mute">${r.c.idt||"CC"} ${esc(r.c.nid)}${r.c.dv?"-"+esc(r.c.dv):""}</div>`:""}${r.u?`<div class="mute">Última compra ${fCorta(r.u)}</div>`:""}</td><td>${r.c.tipo==="dist"?"Distribuidor":"Detal"}</td><td>${esc(r.c.tel)}</td><td class="n">${r.n}</td><td class="n">${cop(r.t)}</td><td class="n">${r.s?`<b class="due">${cop(r.s)}</b>`:'<span class="ok">Al día</span>'}</td><td class="n"><button class="btn del s" type="button" data-delc="${r.c.id}">Eliminar</button></td></tr>`).join("");
 }
-["cQ","cOrd"].forEach(i=>$(i).addEventListener("input",rClientes));
+["cQ","cOrd","cFe"].forEach(i=>$(i).addEventListener("input",rClientes));
 $("cBody").addEventListener("click",e=>{const dc=e.target.closest("[data-delc]");if(dc)return borrarCli(dc.dataset.delc);const tr=e.target.closest("tr[data-c]");if(tr)editCli(tr.dataset.c)});
 $("cNew").addEventListener("click",()=>editCli());
 function borrarCli(id){
@@ -612,15 +614,25 @@ function borrarCli(id){
     $("bcOk").addEventListener("click",()=>{for(const v of vs)if(!v.h)for(const x of v.items)addSt(x.p,x.q);D.V=D.V.filter(v=>v.cli!==id);D.C=D.C.filter(x=>x.id!==id);save();cerrar();toast("Cliente eliminado")});
   });
 }
+const IDT=["CC","NIT","CE","PP","TI"],IDTN={CC:"Cédula de ciudadanía",NIT:"NIT",CE:"Cédula de extranjería",PP:"Pasaporte",TI:"Tarjeta de identidad"};
 function editCli(id){
   const c=id?cli(id):{n:"",tel:"",dir:"",tipo:"detal"};const vs=id?D.V.filter(v=>v.cli===id):[];const s=vs.reduce((a,v)=>a+saldo(v),0);
   modal(`<h2>${id?esc(c.n):"Nuevo cliente"}</h2>
   <label for="ecN">Nombre</label><input id="ecN" value="${esc(c.n)}">
   <div class="f2"><div><label for="ecT">Teléfono</label><input id="ecT" type="tel" value="${esc(c.tel)}"></div><div><label for="ecTi">Tipo</label><select id="ecTi"><option value="detal">Detal</option><option value="dist" ${c.tipo==="dist"?"selected":""}>Distribuidor</option></select></div></div>
   <label for="ecD">Dirección</label><input id="ecD" value="${esc(c.dir)}">
+  <h3 style="margin-top:18px">Factura electrónica</h3>
+  <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="ecFe" style="width:auto" ${c.fe?"checked":""}> Este cliente pide factura electrónica</label>
+  <div id="ecFeW" ${c.fe?"":"hidden"}>
+  <label for="ecRs">Nombre o razón social (como en la factura)</label><input id="ecRs" value="${esc(c.rs||"")}">
+  <div class="f2"><div><label for="ecIdt">Tipo de documento</label><select id="ecIdt">${IDT.map(t=>`<option value="${t}" ${(c.idt||"CC")===t?"selected":""}>${IDTN[t]}</option>`).join("")}</select></div><div><label for="ecNid">Número</label><input id="ecNid" inputmode="numeric" value="${esc(c.nid||"")}"></div><div><label for="ecDv">Dígito de verificación</label><input id="ecDv" inputmode="numeric" maxlength="1" value="${esc(c.dv||"")}"></div></div>
+  <div class="f2"><div><label for="ecMail">Correo para la factura</label><input id="ecMail" type="email" value="${esc(c.correo||"")}"></div><div><label for="ecMun">Ciudad</label><input id="ecMun" value="${esc(c.mun||"")}"></div></div>
+  </div>
   ${id?`<h3 style="margin-top:18px">Historial · ${vs.length} compras · ${cop(vs.reduce((a,v)=>a+tot(v),0))}</h3>${vs.slice(0,8).map(v=>`<div class="row"><span class="grow">${fCorta(v.f)} · ${esc(v.items.map(x=>x.q+" × "+x.c).join(", "))}</span><b>${cop(tot(v))}</b> ${pill(v)}</div>`).join("")}`:""}
   <div class="acts">${id?`<button class="btn del s" type="button" id="ecDel">Eliminar cliente</button>`:""}${s?`<button class="btn" type="button" id="ecPay">Cobrar ${cop(s)}</button>`:""}<button class="btn g" type="button" data-close>Cancelar</button><button class="btn h" type="button" id="ecOk">Guardar</button></div>`,()=>{
-    $("ecOk").addEventListener("click",()=>{const n=$("ecN").value.trim();if(!n)return toast("Escribe el nombre");Object.assign(c,{n,tel:$("ecT").value.trim(),dir:$("ecD").value.trim(),tipo:$("ecTi").value});if(!id){c.id=uid();D.C.push(c)}save();cerrar();toast("Cliente guardado")});
+    $("ecOk").addEventListener("click",()=>{const n=$("ecN").value.trim();if(!n)return toast("Escribe el nombre");Object.assign(c,{n,tel:$("ecT").value.trim(),dir:$("ecD").value.trim(),tipo:$("ecTi").value});
+      if($("ecFe").checked)Object.assign(c,{fe:1,rs:$("ecRs").value.trim(),idt:$("ecIdt").value,nid:$("ecNid").value.replace(/\D/g,""),dv:$("ecDv").value.replace(/\D/g,""),correo:$("ecMail").value.trim(),mun:$("ecMun").value.trim()});else delete c.fe;if(!id){c.id=uid();D.C.push(c)}save();cerrar();toast("Cliente guardado")});
+    $("ecFe").addEventListener("change",e=>{$("ecFeW").hidden=!e.target.checked;if(e.target.checked&&!$("ecRs").value)$("ecRs").value=$("ecN").value});
     if(s)$("ecPay").addEventListener("click",()=>cobrar(id));
     if(id)$("ecDel").addEventListener("click",()=>borrarCli(id));
   });
@@ -723,13 +735,13 @@ function exportar(){
   for(const v of vs){const c=cli(v.cli),med=[...new Set(v.pagos.map(p=>p.m))].join(" + ")||"Por cobrar";
     v.items.forEach((x,i)=>rows.push({Mes:MESES[pd(v.f).getMonth()],Cliente:c.n,"Dirección":c.dir||"",PRODUCTO:x.c,"#":x.q,PV:x.pv,"Total Venta":x.q*x.pv,Domiciliario:i?"":v.domi||"","$ Domicilio":i||!v.domV?"":v.domV,"Medio Pago":med,Fecha:pd(v.f),Estado:saldo(v)?(pagado(v)?"Abonó":"Debe"):"Pagado","Saldo de la venta":i?"":saldo(v)}))}
   const deu=deudores().map(o=>{const c=cli(o.id);return{Cliente:c.n,"Teléfono":c.tel||"",Tipo:c.tipo==="dist"?"Distribuidor":"Detal","Ventas con saldo":o.n,"Debe":o.s,"Venta más antigua":pd(o.old),"Días":dias(o.old)}});
-  const cl=D.C.map(c=>{const v=D.V.filter(v=>v.cli===c.id);return{Cliente:c.n,"Teléfono":c.tel||"","Dirección":c.dir||"",Tipo:c.tipo==="dist"?"Distribuidor":"Detal",Compras:v.length,"Total comprado":v.reduce((a,x)=>a+tot(x),0),Debe:v.reduce((a,x)=>a+saldo(x),0)}});
+  const cl=D.C.map(c=>{const v=D.V.filter(v=>v.cli===c.id);return{Cliente:c.n,"Teléfono":c.tel||"","Dirección":c.dir||"",Tipo:c.tipo==="dist"?"Distribuidor":"Detal","Factura electrónica":c.fe?"Sí":"","Razón social":c.rs||"","Tipo documento":c.fe?IDTN[c.idt]||c.idt||"":"","Número documento":c.nid||"",DV:c.dv||"",Correo:c.correo||"",Ciudad:c.mun||"",Compras:v.length,"Total comprado":v.reduce((a,x)=>a+tot(x),0),Debe:v.reduce((a,x)=>a+saldo(x),0)}});
   const st=D.P.map(p=>({Producto:p.c,Tipo:p.tipo==="dist"?"Distribuidor":"Detal",PV:p.pv,CV:p.cv,Stock:stk(p),"Mínimo":holder(p)===p?p.min:"","Comparte stock con":holder(p)!==p?holder(p).c:""}));
   const pg=[];for(const v of D.V)for(const p of v.pagos)pg.push({Fecha:pd(p.f),Cliente:cli(v.cli).n,"Fecha venta":pd(v.f),Valor:p.v,Medio:p.m});pg.sort((a,b)=>a.Fecha-b.Fecha);
   const gs=[...(D.G||[])].sort((a,b)=>a.f.localeCompare(b.f)).map(g=>({Fecha:pd(g.f),Mes:MESES[pd(g.f).getMonth()],"Año":+g.f.slice(0,4),"Categoría":g.cat,Detalle:g.nota||"",Medio:g.m||"",Valor:g.v}));
   const wb=XLSX.utils.book_new();
   const add=(n,r,w)=>{const ws=XLSX.utils.json_to_sheet(r.length?r:[{}],{cellDates:true,dateNF:"dd/mm/yyyy"});for(const k in ws){const c=ws[k];if(k[0]!=="!"&&c.t==="n"&&Math.abs(c.v)>=1000)c.z="#,##0"}ws["!cols"]=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)};
-  add("Ventas",rows,[11,24,24,11,5,9,12,14,11,14,11,9,12]);add("Por cobrar",deu,[24,14,13,10,12,14,6]);add("Clientes",cl,[24,14,24,13,9,14,12]);add("Stock",st,[11,13,9,9,8,8,16]);add("Pagos",pg,[11,24,11,11,13]);add("Gastos",gs,[11,11,6,22,28,13,12]);
+  add("Ventas",rows,[11,24,24,11,5,9,12,14,11,14,11,9,12]);add("Por cobrar",deu,[24,14,13,10,12,14,6]);add("Clientes",cl,[24,14,24,13,10,30,20,14,4,28,14,9,14,12]);add("Stock",st,[11,13,9,9,8,8,16]);add("Pagos",pg,[11,24,11,11,13]);add("Gastos",gs,[11,11,6,22,28,13,12]);
   XLSX.writeFile(wb,`Honey Miel ${hoy()}.xlsx`,{cellDates:true});
   toast("Excel descargado");
 }
@@ -742,13 +754,15 @@ async function importar(f){
   D.imp=D.imp||[];if(D.imp.includes(h.id))return $("ajImpMsg").innerHTML='<p class="due">Ese historial ya estaba cargado. No lo cargué otra vez para no duplicar.</p>';
   let nq=0;D.quitados=D.quitados||[];for(const qn of (Array.isArray(h.quitar)?h.quitar:[])){if(!D.quitados.includes(normN(qn)))D.quitados.push(normN(qn));const c=D.C.find(c=>normN(c.n)===normN(qn));if(!c)continue;const antes=D.V.length;D.V=D.V.filter(v=>!(v.cli===c.id&&v.h));nq+=antes-D.V.length;if(!D.V.some(v=>v.cli===c.id))D.C=D.C.filter(x=>x!==c)}
   const map={},byN={};for(const c of D.C)byN[normN(c.n)]=c;let nc=0;
-  for(const c of h.C){const k=normN(c.n);if(D.quitados.includes(k))continue;let e=byN[k];if(!e){e={id:uid(),n:String(c.n),tel:String(c.tel||""),dir:String(c.dir||""),tipo:c.tipo==="dist"?"dist":"detal"};D.C.push(e);byN[k]=e;nc++}else{if(!e.dir&&c.dir)e.dir=String(c.dir);if(!e.tel&&c.tel)e.tel=String(c.tel)}map[c.id]=e.id}
+  let nu=0;const FEK=["fe","rs","idt","nid","dv","persona","resp","depto","mun","correo"];
+  for(const c of h.C){const k=normN(c.n);if(D.quitados.includes(k))continue;let e=byN[k];if(!e&&Array.isArray(c.alias))for(const a of c.alias)if(byN[normN(a)]){e=byN[normN(a)];break}
+    if(c.fe){const t=e||{};let ch=false;for(const f of FEK)if(c[f]!=null&&c[f]!==""&&(!t[f]||f==="fe")){t[f]=String(c[f]);ch=true}if(t.fe)t.fe=1;if(e&&ch)nu++;if(!e){c.__fe=t}}if(!e){e={id:uid(),n:String(c.n),tel:String(c.tel||""),dir:String(c.dir||""),tipo:c.tipo==="dist"?"dist":"detal",...(c.__fe||{})};delete c.__fe;D.C.push(e);byN[k]=e;nc++}else{if(!e.dir&&c.dir)e.dir=String(c.dir);if(!e.tel&&c.tel)e.tel=String(c.tel)}map[c.id]=e.id}
   const pc={};for(const p of D.P)pc[p.c.toUpperCase()]=p.id;
   const fuera=new Set(h.C.filter(c=>D.quitados.includes(normN(c.n))).map(c=>c.id));
   let nv=0;for(const v of h.V)if(!fuera.has(v.cli)&&++nv)D.V.push({id:uid(),f:String(v.f),cli:map[v.cli],items:v.items.map(x=>({p:pc[String(x.c).toUpperCase()]||"",c:String(x.c),q:+x.q||0,pv:+x.pv||0,cv:+x.cv||0})),domi:String(v.domi||""),domV:+v.domV||0,pagos:(v.pagos||[]).map(p=>({f:String(p.f),v:+p.v||0,m:String(p.m||"Histórico")})),h:1});
   let ng=0;if(Array.isArray(h.G)){D.G=D.G||[];for(const g of h.G){const v=+g.v||0;if(!(v>0)||!/^\d{4}-\d{2}-\d{2}$/.test(String(g.f)))continue;D.G.push({id:uid(),f:String(g.f),cat:String(g.cat||"Otros"),v,m:String(g.m||""),nota:String(g.nota||""),h:1});ng++}}
   D.V.sort((a,b)=>b.f.localeCompare(a.f));D.imp.push(h.id);save();
-  $("ajImpMsg").innerHTML=`<p class="ok"><b>Listo: cargué ${nv.toLocaleString("es-CO")} ventas y ${nc} clientes nuevos${ng?`, y ${ng} gastos`:""}.${nq?` Reemplacé ${nq} ventas resumidas que tenía antes.`:""}</b></p>`;toast("Datos cargados");
+  $("ajImpMsg").innerHTML=`<p class="ok"><b>Listo: cargué ${nv.toLocaleString("es-CO")} ventas y ${nc} clientes nuevos${nu?`, y completé los datos de factura de ${nu} clientes que ya tenías`:""}${ng?`, y ${ng} gastos`:""}.${nq?` Reemplacé ${nq} ventas resumidas que tenía antes.`:""}</b></p>`;toast("Datos cargados");
 }
 async function ajustes(){
   const dueno=!item.drive;
