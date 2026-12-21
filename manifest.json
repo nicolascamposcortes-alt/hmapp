@@ -1,0 +1,13 @@
+{
+  "name": "HMAPP · Honey Miel",
+  "short_name": "HMAPP",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5b400",
+  "theme_color": "#f5b400",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
