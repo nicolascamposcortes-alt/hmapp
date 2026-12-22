@@ -901,17 +901,21 @@ async function importar(f){
   for(const p of partes){if(D.imp.includes(p.id)){ya++;continue}res.push(importarObj(p))}
   if(!res.length)return $("ajImpMsg").innerHTML='<p class="due">Todo lo de ese archivo ya estaba cargado. No cargué nada otra vez para no duplicar.</p>';
   D.V.sort((a,b)=>b.f.localeCompare(a.f));save();
-  const S=k=>res.reduce((a,r)=>a+(r[k]||0),0),nv=S("nv"),nc=S("nc"),nu=S("nu"),ng=S("ng"),nq=S("nq"),np=S("np"),npn=S("npn");
-  $("ajImpMsg").innerHTML=`<p class="ok"><b>Listo: ${np||npn?`actualicé precios y costos de ${np} productos${npn?` y creé ${npn} nuevos`:""}. `:""}Cargué ${nv.toLocaleString("es-CO")} ventas y ${nc} clientes nuevos${nu?`, y actualicé ${nu} clientes que ya tenías`:""}${ng?`, y ${ng} gastos`:""}.${nq?` Reemplacé ${nq} ventas que había cargado antes.`:""}${ya?` (${ya} parte${ya>1?"s":""} ya estaba${ya>1?"n":""} cargada${ya>1?"s":""} y no la${ya>1?"s":""} repetí.)`:""}</b></p>`;toast("Datos cargados");
+  const S=k=>res.reduce((a,r)=>a+(r[k]||0),0),nv=S("nv"),nc=S("nc"),nu=S("nu"),ng=S("ng"),nq=S("nq"),np=S("np"),npn=S("npn"),nun=S("nun");
+  $("ajImpMsg").innerHTML=`<p class="ok"><b>Listo: ${np||npn?`actualicé precios y costos de ${np} productos${npn?` y creé ${npn} nuevos`:""}. `:""}Cargué ${nv.toLocaleString("es-CO")} ventas y ${nc} clientes nuevos${nu?`, y actualicé ${nu} clientes que ya tenías`:""}${ng?`, y ${ng} gastos`:""}.${nq?` Reemplacé ${nq} ventas que había cargado antes.`:""}${nun?` Uní ${nun} clientes repetidos.`:""}${ya?` (${ya} parte${ya>1?"s":""} ya estaba${ya>1?"n":""} cargada${ya>1?"s":""} y no la${ya>1?"s":""} repetí.)`:""}</b></p>`;toast("Datos cargados");
 }
 function importarObj(h){
   D.reempl=D.reempl||[];const sig=v=>normN((D.C.find(c=>c.id===v.cli)||{}).n)+"|"+v.items.map(x=>x.c+"x"+x.q+"@"+x.pv).join(",");
   // Reemplazo: borra las ventas históricas de una carga anterior (dentro del rango de fechas) y guarda los cobros hechos en la app
-  const cobros={};let nr=0;if(h.reemplaza&&Array.isArray(h.rango)){const [d1,d2]=h.rango;if(!D.reempl.includes(h.reemplaza))D.reempl.push(h.reemplaza);
-    const sale=D.V.filter(v=>v.h&&v.f>=d1&&v.f<=d2&&(!v.imp||v.imp===h.reemplaza));for(const v of sale){if(v.pagos.length){(cobros[sig(v)]=cobros[sig(v)]||[]).push(v.pagos)}}
+  const RZ=[].concat(h.reemplaza||[]).map(String);const cobros={};let nr=0;if(RZ.length&&Array.isArray(h.rango)){const [d1,d2]=h.rango;for(const r of RZ)if(!D.reempl.includes(r))D.reempl.push(r);
+    const sale=D.V.filter(v=>v.h&&v.f>=d1&&v.f<=d2&&(!v.imp||RZ.includes(v.imp)));for(const v of sale){if(v.pagos.length){(cobros[sig(v)]=cobros[sig(v)]||[]).push(v.pagos)}}
     nr=sale.length;const set=new Set(sale);D.V=D.V.filter(v=>!set.has(v))}
   const sinVentas=D.reempl.includes(h.id);
   let nq=0;D.quitados=D.quitados||[];for(const qn of (Array.isArray(h.quitar)?h.quitar:[])){if(!D.quitados.includes(normN(qn)))D.quitados.push(normN(qn));const c=D.C.find(c=>normN(c.n)===normN(qn));if(!c)continue;const antes=D.V.length;D.V=D.V.filter(v=>!(v.cli===c.id&&v.h));nq+=antes-D.V.length;if(!D.V.some(v=>v.cli===c.id))D.C=D.C.filter(x=>x!==c)}
+  let nun=0;if(h.unificar)for(const c of h.C){// une clientes repetidos (mismo nombre sin tildes o nombre anterior) en uno solo con el nombre nuevo
+    const ks=new Set([c.n,...(Array.isArray(c.alias)?c.alias:[])].map(normN));const ig=D.C.filter(x=>ks.has(normN(x.n)));if(!ig.length)continue;
+    const keep=ig.find(x=>normN(x.n)===normN(c.n))||ig[0];keep.n=String(c.n);
+    for(const x of ig){if(x===keep)continue;for(const [k,v] of Object.entries(x))if(k!=="id"&&k!=="n"&&v!==""&&v!=null&&(keep[k]===""||keep[k]==null))keep[k]=v;for(const v of D.V)if(v.cli===x.id)v.cli=keep.id;D.C=D.C.filter(y=>y!==x);nun++}}
   const map={},byN={};for(const c of D.C)byN[normN(c.n)]=c;let nc=0;
   let nu=0;const FEK=["fe","rs","idt","nid","dv","persona","resp","depto","mun","correo"];
   for(const c of h.C){const k=normN(c.n);if(D.quitados.includes(k))continue;let e=byN[k];if(!e&&Array.isArray(c.alias))for(const a of c.alias)if(byN[normN(a)]){e=byN[normN(a)];break}
@@ -926,7 +930,7 @@ function importarObj(h){
       if(!p){p={id:uid(),c:String(x.c),pv:0,cv:0,st:0,min:5,tipo:x.tipo==="dist"?"dist":"detal",base:x.base&&byC[normC(x.base)]?byC[normC(x.base)].id:""};D.P.push(p);byC[normC(p.c)]=p;npn++}else np++;
       if(+x.pv)p.pv=+x.pv;if(+x.cv)p.cv=+x.cv;if(x.d)p.d=String(x.d);if(Object.keys(cost).length)p.cost=cost}}
   let ng=0;if(Array.isArray(h.G)){D.G=D.G||[];for(const g of h.G){const v=+g.v||0;if(!(v>0)||!/^\d{4}-\d{2}-\d{2}$/.test(String(g.f)))continue;D.G.push({id:uid(),f:String(g.f),cat:String(g.cat||"Otros"),v,m:String(g.m||""),nota:String(g.nota||""),h:1});ng++}}
-  D.imp.push(h.id);return{nv,nc,nu,ng,nq:nq+nr,np,npn};
+  D.imp.push(h.id);return{nv,nc,nu,ng,nq:nq+nr,np,npn,nun};
 }
 async function ajustes(){
   const dueno=!item.drive;
