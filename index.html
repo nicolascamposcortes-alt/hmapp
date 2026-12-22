@@ -47,6 +47,8 @@ section{display:none}section.on{display:block}
 #printArea table{width:100%;border-collapse:collapse}#printArea .pa-k th{text-align:left;width:40%;font-weight:600;color:#555}#printArea th,#printArea td{padding:6px 8px;border-bottom:1px solid #ddd;vertical-align:top}#printArea .pa-i thead th{background:#fff3c4;text-align:left}#printArea .pa-i td:nth-child(n+2),#printArea .pa-i th:nth-child(n+2){text-align:right}#printArea tfoot th{font-size:16px}#printArea .pa-n{margin-top:18px;color:#777;font-size:12px}}
 .btn.fe{background:#1d4ed8;color:#fff}
 .f2.desg{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+.ac{position:relative}.acl{position:absolute;left:0;right:0;top:100%;z-index:20;background:var(--bg,#fff);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.15);margin-top:4px;max-height:320px;overflow:auto}
+.acl button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 14px;font:inherit;color:inherit;cursor:pointer}.acl button:last-child{border-bottom:0}.acl button:hover,.acl button.on{background:#fff3c4}.acl b{display:block}.acl .mute{font-size:13px}
 .pill.fe{background:#e7f0ff;color:#1d4ed8;font-size:11px;padding:1px 6px;vertical-align:middle}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
 .kpi{background:#fff8e0;border-radius:14px;padding:12px 14px;color:var(--brown);container-type:inline-size;min-width:0;overflow:hidden}
@@ -169,7 +171,7 @@ dialog::backdrop{background:#0008}
 <form id="fVenta" class="box" autocomplete="off">
 <div class="edit" id="vEdit" hidden><b style="flex:1">Estás editando una venta. Los pagos que ya tenía se conservan.</b><button class="btn g s" type="button" id="vEditX">Cancelar edición</button></div>
 <div class="f2">
-<div><label for="vCli">Cliente</label><input id="vCli" list="dlCli" placeholder="Escribe o elige un cliente" required></div>
+<div class="ac"><label for="vCli">Cliente</label><input id="vCli" placeholder="Escribe parte del nombre" required autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="vCliL"><div id="vCliL" class="acl" role="listbox" hidden></div></div>
 <div><label for="vFecha">Fecha</label><input id="vFecha" type="date" required></div>
 </div>
 <p class="mute" id="vCliInfo" style="margin:6px 0 0"></p>
@@ -540,14 +542,28 @@ function editarVenta(v){
 let cliPrev=null;
 function feLlenar(c){c=c||{};$("vFe").checked=!!c.fe;$("vFeD").hidden=!c.fe;$("vRs").value=c.rs||"";$("vCo").value=c.contacto||"";$("vIdt").value=c.idt||"CC";$("vNid").value=c.nid||"";$("vDv").value=c.dv||"";$("vMail").value=c.correo||"";$("vFTel").value=c.tel||""}
 function infoCli(){
-  const c=D.C.find(c=>c.n.toLowerCase()===$("vCli").value.trim().toLowerCase());
+  const c=D.C.find(c=>normN(c.n)===normN($("vCli").value));
   const nom=$("vCli").value.trim();$("vDirW").hidden=!nom;$("vTipoW").hidden=$("vTelW").hidden=!!c;
   if(c!==cliPrev){cliPrev=c;if(c){$("vDir").value=c.dir||"";$("vCiu").value=c.mun||""}feLlenar(c)}ajustarTipo();
   if(!c){$("vCliInfo").textContent=$("vCli").value.trim()?"Cliente nuevo: se agregará a tu lista al guardar.":"";return}
   const o=deudores().find(o=>o.id===c.id);
   $("vCliInfo").innerHTML=`${c.tipo==="dist"?"Distribuidor":"Detal"}${c.tel?" · "+esc(c.tel):""}${o?` · <span class="due">ya debe ${cop(o.s)}</span>`:""}`;
 }
-$("vCli").addEventListener("input",infoCli);
+$("vCli").addEventListener("input",()=>{infoCli();sugerir()});
+let acSel=-1;
+function sugerir(){
+  const q=normN($("vCli").value),L=$("vCliL");if(q.length<2){L.hidden=true;$("vCli").setAttribute("aria-expanded","false");return}
+  const ult={};for(const v of D.V)if(!ult[v.cli]||v.f>ult[v.cli])ult[v.cli]=v.f;
+  const sc=c=>{const n=normN(c.n),co=normN(c.contacto);if(n===q)return 0;if(n.startsWith(q))return 1;if(n.split(" ").some(w=>w.startsWith(q)))return 2;if(n.includes(q))return 3;if(co&&(co.startsWith(q)||co.split(" ").some(w=>w.startsWith(q))))return 4;return 9};
+  const r=D.C.map(c=>[sc(c),c]).filter(x=>x[0]<9).sort((a,b)=>a[0]-b[0]||(ult[b[1].id]||"").localeCompare(ult[a[1].id]||"")).slice(0,8).map(x=>x[1]);
+  if(!r.length||(r.length===1&&normN(r[0].n)===q)){L.hidden=true;$("vCli").setAttribute("aria-expanded","false");return}
+  acSel=-1;L.innerHTML=r.map((c,i)=>`<button type="button" role="option" data-ac="${c.id}"><b>${esc(c.n)}</b><span class="mute">${[c.contacto&&"Contacto: "+c.contacto,c.mun,ult[c.id]&&"última compra "+fCorta(ult[c.id])+" "+ult[c.id].slice(0,4)].filter(Boolean).map(esc).join(" · ")}</span></button>`).join("");L.hidden=false;$("vCli").setAttribute("aria-expanded","true");
+}
+function elegirCli(id){const c=cli(id);$("vCli").value=c.n;$("vCliL").hidden=true;$("vCli").setAttribute("aria-expanded","false");infoCli()}
+$("vCliL").addEventListener("mousedown",e=>e.preventDefault());
+$("vCliL").addEventListener("click",e=>{const b=e.target.closest("[data-ac]");if(b)elegirCli(b.dataset.ac)});
+$("vCli").addEventListener("keydown",e=>{const L=$("vCliL");if(L.hidden)return;const bs=[...L.children];if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();acSel=(acSel+(e.key==="ArrowDown"?1:-1)+bs.length)%bs.length;bs.forEach((b,i)=>b.classList.toggle("on",i===acSel))}else if(e.key==="Enter"&&acSel>=0){e.preventDefault();elegirCli(bs[acSel].dataset.ac)}else if(e.key==="Escape"){L.hidden=true}});
+$("vCli").addEventListener("blur",()=>setTimeout(()=>{$("vCliL").hidden=true},150));
 $("vIdt").innerHTML=IDT.map(t=>`<option value="${t}">${IDTN[t]}</option>`).join("");
 $("vFe").addEventListener("change",e=>{$("vFeD").hidden=!e.target.checked;if(e.target.checked&&!$("vRs").value)$("vRs").value=$("vCli").value.trim();if(e.target.checked&&!$("vFTel").value)$("vFTel").value=$("vTel").value});$("vTipo").addEventListener("change",ajustarTipo);$("vEditX").addEventListener("click",()=>{limpiarVenta();go("ventas")});
 $("vAdd").addEventListener("click",()=>{$("vItems").append(itemRow());});
@@ -555,7 +571,7 @@ $("vEstado").addEventListener("click",e=>{const b=e.target.closest("button");if(
 $("fVenta").addEventListener("submit",e=>{
   e.preventDefault();
   const items=leerItems().filter(x=>x.q>0);if(!items.length)return toast("Agrega al menos un producto");
-  const nom=$("vCli").value.trim();let c=D.C.find(c=>c.n.toLowerCase()===nom.toLowerCase());
+  const nom=$("vCli").value.trim();let c=D.C.find(c=>normN(c.n)===normN(nom));
   if(!nom)return toast("Escribe el cliente");
   const fe=$("vFe").checked;if(fe&&!$("vNid").value.replace(/\D/g,""))return $("vNid").focus(),toast("Escribe la cédula o NIT para la factura");
   if(fe&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($("vMail").value.trim()))return $("vMail").focus(),toast("Escribe el correo electrónico para la factura");
