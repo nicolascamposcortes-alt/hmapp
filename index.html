@@ -39,6 +39,7 @@ header{background:var(--honey);color:var(--brown);padding-top:env(safe-area-inse
 main{max-width:1180px;margin:auto;padding:0 18px}
 section{display:none}section.on{display:block}
 .hero{background:var(--honey);color:var(--brown);margin:0 calc(50% - 50vw);padding:8px max(18px,calc(50vw - 572px)) 28px}
+.hero h1{font-size:clamp(22px,4.2vw,34px);line-height:1.15}
 .hero p{margin:6px 0 18px;font-size:17px;max-width:60ch}
 #printArea{display:none}
 @media print{body>*:not(#printArea){display:none!important}body{padding:0!important;background:#fff}#printArea{display:block;color:#000;font:14px "DM Sans",Arial,sans-serif;padding:10mm}
@@ -48,8 +49,9 @@ section{display:none}section.on{display:block}
 .f2.desg{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
 .pill.fe{background:#e7f0ff;color:#1d4ed8;font-size:11px;padding:1px 6px;vertical-align:middle}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
-.kpi{background:#fff8e0;border-radius:14px;padding:14px 16px;color:var(--brown)}
-.kpi b{display:block;font:800 clamp(22px,4vw,30px)/1.1 Outfit}
+.kpi{background:#fff8e0;border-radius:14px;padding:12px 14px;color:var(--brown);container-type:inline-size;min-width:0;overflow:hidden}
+.kpi b{display:block;font:800 20px/1.15 Outfit;font-size:clamp(15px,12.5cqi,26px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi span{font-size:13px}
 .kpi span{font-size:14px}
 .kpi.due{background:var(--brown);color:#fff1c2}
 .kpi.due b{color:#ffb38a}
@@ -60,7 +62,7 @@ section{display:none}section.on{display:block}
 .row .grow{flex:1}
 .mute{color:var(--mute);font-size:14px}
 .due{color:var(--due)}.ok{color:var(--ok)}
-.bars .b{display:grid;grid-template-columns:minmax(76px,9.5em) minmax(40px,1fr) auto;gap:10px;align-items:center;margin:7px 0;font-size:14px}
+.bars .b{display:grid;grid-template-columns:minmax(70px,9.5em) minmax(30px,1fr) auto;gap:8px;align-items:center;margin:7px 0;font-size:13px}.bars .b>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bars i{display:block;height:14px;border-radius:7px;background:var(--honey)}
 .cols{display:flex;align-items:flex-end;gap:10px;height:170px;padding-top:10px}
 .cols div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:13px}
