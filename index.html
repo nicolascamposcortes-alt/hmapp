@@ -606,16 +606,16 @@ function feVenta(id){
   ${c.contacto?`<div class="row"><span class="grow mute">Contacto</span><b>${esc(c.contacto)}</b></div>`:""}<div class="row"><span class="grow mute">Documento</span><b>${esc(F.doc||"—")}</b></div>
   <div class="row"><span class="grow mute">Correo</span><b>${esc(c.correo||"—")}</b></div>
   <div class="row"><span class="grow mute">Forma de pago</span><b>${esc(F.pago)}</b></div>
-  <p class="mute" style="margin-top:12px">Para Alegra puedes usar la <b>imagen</b> o el <b>PDF</b>. “Descargar PDF” abre la ventana de imprimir: escoge <b>Guardar como PDF</b>. En el iPhone toca <b>Compartir → Guardar en Archivos</b>.</p>
-  <div class="acts"><button class="btn g" type="button" data-close>Cerrar</button><button class="btn g" type="button" id="feCp">Copiar datos</button><button class="btn g" type="button" id="fePng">Descargar imagen</button><button class="btn h" type="button" id="fePdf">Descargar PDF</button></div>`,()=>{
+  <p class="mute" style="margin-top:12px">“Guardar PDF” y “Guardar imagen” lo dejan directo en tu OneDrive, en la carpeta <b>${CARPETA_FE}</b> (al lado de la app), sin abrir nada. Se ve igual en el PC y en el iPhone.</p>${v.feArch?`<p class="ok">Ya guardaste: ${esc(v.feArch)}</p>`:""}<div id="feMsg"></div>
+  <div class="acts"><button class="btn g" type="button" data-close>Cerrar</button><button class="btn g" type="button" id="feCp">Copiar datos</button><button class="btn g" type="button" id="fePng">Guardar imagen</button><button class="btn h" type="button" id="fePdf">Guardar PDF</button></div>`,()=>{
     if($("feEd"))$("feEd").addEventListener("click",()=>editCli(c.id));
     $("feCp").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(feTexto(v));toast("Datos copiados")}catch{toast("No se pudo copiar")}});
-    $("fePdf").addEventListener("click",()=>fePdf(v));
-    $("fePng").addEventListener("click",()=>fePng(v));
+    $("fePdf").addEventListener("click",()=>guardarFE(v,"pdf"));
+    $("fePng").addEventListener("click",()=>guardarFE(v,"png"));
   });
 }
 function feTexto(v){const F=feDatos(v),c=F.c;return[`FACTURA ELECTRÓNICA · Honey Miel`,`Fecha de la venta: ${v.f.split("-").reverse().join("/")}`,``,`Cliente: ${c.rs||c.n}`,c.contacto?`Contacto: ${c.contacto}`:"",`Documento: ${F.doc}`,c.persona?`Tipo de persona: ${c.persona}`:"",c.resp?`Responsabilidad: ${c.resp}`:"",`Correo: ${c.correo||""}`,`Teléfono: ${c.tel||""}`,`Dirección: ${c.dir||""}`,`Ciudad: ${[c.mun,c.depto].filter(Boolean).join(", ")}`,``,`Productos:`,...F.its.map(x=>`${x.q} × ${x.d} a ${cop(x.pv)} = ${cop(x.t)}`),``,`Total: ${cop(F.total)}`,`Forma de pago: ${F.pago}`,`Medio de pago: ${F.med}`].filter(l=>l!=="").join("\n").replace(/\n(Productos:|Total:)/g,"\n\n$1")}
-async function fePng(v){
+async function feCanvas(v){
   const F=feDatos(v),c=F.c,W=1240,P=70,cv=document.createElement("canvas"),g=cv.getContext("2d");
   const lines=[];const kv=(k,x)=>lines.push(["kv",k,x||"—"]);
   lines.push(["h","Cliente"]);kv("Nombre o razón social",c.rs||c.n);if(c.contacto)kv("Contacto",c.contacto);kv("Tipo de documento",IDTN[c.idt]||c.idt||"");kv("Número de documento",c.nid);kv("Dígito de verificación",c.dv);if(c.persona)kv("Tipo de persona",c.persona);if(c.resp)kv("Responsabilidad tributaria",c.resp);kv("Correo",c.correo);kv("Teléfono",c.tel);kv("Dirección",c.dir);kv("Ciudad",[c.mun,c.depto].filter(Boolean).join(", "));
@@ -636,7 +636,38 @@ async function fePng(v){
     if(l[0]!=="h"&&l[0]!=="sp"){g.fillStyle="#ddd";g.fillRect(P,y+LH/2-2,W-2*P,1)}
     y+=LH}
   g.fillStyle="#777";g.font="24px Arial";g.fillText("Documento interno para registrar la factura en Alegra. No es una factura.",P,H-P/2-10);
-  cv.toBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=`FE ${(c.rs||c.n).slice(0,40)} ${v.f}.png`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);toast("Imagen descargada")},"image/png");
+  return cv;
+}
+const feNombre=v=>{const c=cli(v.cli);return `FE ${v.f} ${(c.rs||c.n).replace(/[\\/:*?"<>|#%]/g,"").slice(0,50).trim()}`};
+function jpgPdf(cv){ // PDF de una página tamaño carta con la imagen (sin librerías)
+  const jpg=atob(cv.toDataURL("image/jpeg",.92).split(",")[1]);const W=612,H=Math.round(612*cv.height/cv.width);
+  const enc=new TextEncoder(),parts=[],offs=[];let len=0;const push=x=>{const b=typeof x==="string"?enc.encode(x):x;parts.push(b);len+=b.length};
+  const img=new Uint8Array(jpg.length);for(let i=0;i<jpg.length;i++)img[i]=jpg.charCodeAt(i);
+  const content=`q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;
+  push("%PDF-1.4\n");
+  const obj=(n,body)=>{offs[n]=len;push(`${n} 0 obj\n`);for(const x of [].concat(body))push(x);push("\nendobj\n")};
+  obj(1,"<< /Type /Catalog /Pages 2 0 R >>");obj(2,"<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+  obj(3,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+  obj(4,[`<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`,img,"\nendstream"]);
+  obj(5,`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+  const x=len;push(`xref\n0 6\n0000000000 65535 f \n${[1,2,3,4,5].map(n=>String(offs[n]).padStart(10,"0")+" 00000 n \n").join("")}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`);
+  return new Blob(parts,{type:"application/pdf"});
+}
+const CARPETA_FE="Facturación electrónica";let carpetaFE=null;
+async function subirFE(nombre,blob,tipo){
+  const sube=async ruta=>graph(`${ruta}:/${enc(CARPETA_FE+"/"+nombre)}:/content?@microsoft.graph.conflictBehavior=rename`,{method:"PUT",headers:{"Content-Type":tipo},body:blob});
+  if(!carpetaFE){try{const it=await graph(base(item));const p=it.parentReference;carpetaFE={ruta:`/drives/${p.driveId}/items/${p.id}`,propia:!item.drive}}catch{carpetaFE={ruta:"/me/drive/root",propia:false}}}
+  try{return {r:await sube(carpetaFE.ruta),c:carpetaFE}}
+  catch(e){if(carpetaFE.ruta!=="/me/drive/root"&&[403,404,401].includes(e.status)){carpetaFE={ruta:"/me/drive/root",propia:false};return {r:await sube(carpetaFE.ruta),c:carpetaFE}}throw e}
+}
+async function guardarFE(v,fmt){
+  const btn=$(fmt==="pdf"?"fePdf":"fePng");if(btn){btn.disabled=true;btn.textContent="Guardando…"}
+  try{const cv=await feCanvas(v);const blob=fmt==="pdf"?jpgPdf(cv):await new Promise(k=>cv.toBlob(k,"image/png"));
+    const {r,c}=await subirFE(feNombre(v)+(fmt==="pdf"?".pdf":".png"),blob,fmt==="pdf"?"application/pdf":"image/png");
+    v.feArch=r.name;save();
+    $("feMsg").innerHTML=`<p class="ok"><b>Guardado: ${esc(r.name)}</b><br>En la carpeta <b>${c.propia?"Honey Miel\\Aplicacion\\":"OneDrive\\"}${CARPETA_FE}</b>${r.webUrl?` · <a href="${esc(r.webUrl)}" target="_blank" rel="noopener">abrir</a>`:""}</p>`;toast("Guardado en "+CARPETA_FE)}
+  catch(e){$("feMsg").innerHTML=`<p class="due">No se pudo guardar en OneDrive: ${esc(e.message)}. Revisa tu internet e intenta de nuevo.</p>`}
+  finally{if(btn){btn.disabled=false;btn.textContent=fmt==="pdf"?"Guardar PDF":"Guardar imagen"}}
 }
 function fePdf(v){
   const F=feDatos(v),c=F.c,f=v.f.split("-").reverse().join("/");
