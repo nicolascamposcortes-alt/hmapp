@@ -1016,8 +1016,9 @@ function render(){
 function go(v){view=v;for(const s of document.querySelectorAll("main section"))s.classList.toggle("on",s.id===v);for(const b of $("nav").children)b.toggleAttribute("aria-current",false),b.dataset.v===v&&b.setAttribute("aria-current","page");if(location.hash.slice(1)!==v)history.replaceState(null,"","#"+v);render();scrollTo(0,0)}
 $("nav").addEventListener("click",e=>{const b=e.target.closest("button");if(b)go(b.dataset.v)});
 addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(h&&h!==view&&$(h))go(h)});
-function exportar(){
-  if(!window.XLSX)return toast("No se pudo cargar el exportador");
+function cargaJS(src){return new Promise((ok,ko)=>{const sc=document.createElement("script");sc.src=src;sc.onload=ok;sc.onerror=ko;document.head.append(sc)})}
+async function exportar(){
+  if(!window.ExcelJS){toast("Preparando el Excel…");try{await cargaJS("exceljs.min.js")}catch{return toast("No se pudo cargar el exportador. Revisa que exceljs.min.js esté subido a GitHub.")}}
   const vs=[...D.V].sort((a,b)=>a.f.localeCompare(b.f)),rows=[];
   for(const v of vs){const c=cli(v.cli),med=[...new Set(v.pagos.map(p=>p.m))].join(" + ")||"Por cobrar";
     v.items.forEach((x,i)=>rows.push({Mes:MESES[pd(v.f).getMonth()],Cliente:c.n,"Dirección":c.dir||"",PRODUCTO:x.c,"#":x.q,PV:x.pv,"Total Venta":x.q*x.pv,Domiciliario:i?"":v.domi||"","$ Domicilio":i||!v.domV?"":v.domV,"Medio Pago":med,Fecha:pd(v.f),Estado:saldo(v)?(pagado(v)?"Abonó":"Debe"):"Pagado","Saldo de la venta":i?"":saldo(v)}))}
@@ -1027,15 +1028,123 @@ function exportar(){
   const pg=[];for(const v of D.V)for(const p of v.pagos)pg.push({Fecha:pd(p.f),Cliente:cli(v.cli).n,"Fecha venta":pd(v.f),Valor:p.v,Medio:p.m});pg.sort((a,b)=>a.Fecha-b.Fecha);
   const gs=[...(D.G||[])].sort((a,b)=>a.f.localeCompare(b.f)).map(g=>({Fecha:pd(g.f),Mes:MESES[pd(g.f).getMonth()],"Año":+g.f.slice(0,4),"Categoría":g.cat,Detalle:g.nota||"",Medio:g.m||"",Valor:g.v}));
   const cs=D.P.map(p=>{const o={Producto:p.c,Detalle:p.d||""};for(const [k,n] of DESG)o["Costo "+n.toLowerCase()]=p.cost?.[k]||"";Object.assign(o,{"Costo (CV)":p.cv,"Precio (PV)":p.pv,"Margen $":p.pv-p.cv,"Margen %":p.pv?Math.round((p.pv-p.cv)/p.pv*100)/100:""});return o});
-  const wb=XLSX.utils.book_new();
-  const add=(n,r,w)=>{const ws=XLSX.utils.json_to_sheet(r.length?r:[{}],{cellDates:true,dateNF:"dd/mm/yyyy"});for(const k in ws){const c=ws[k];if(k[0]!=="!"&&c.t==="n"&&Math.abs(c.v)>=1000)c.z="#,##0"}ws["!cols"]=w.map(x=>({wch:x}));XLSX.utils.book_append_sheet(wb,ws,n)};
-  add("Ventas",rows,[11,24,24,11,5,9,12,14,11,14,11,9,12]);add("Por cobrar",deu,[24,14,13,10,12,14,6]);add("Clientes",cl,[24,22,18,24,14,24,13,10,30,20,14,4,28,14,9,14,12]);add("Stock",st,[11,24,13,9,9,8,8,16]);add("Pagos",pg,[11,24,11,11,13]);add("Costos",cs,[11,22,10,10,8,8,8,9,8,10,10,10,9]);add("Gastos",gs,[11,11,6,22,28,13,12]);
-  XLSX.writeFile(wb,`Honey Miel ${hoy()}.xlsx`,{cellDates:true});
+  const wb=new ExcelJS.Workbook();wb.creator="Honey Miel";wb.created=new Date();
+  let logo=null;try{logo=wb.addImage({buffer:await (await fetch("logo.png")).arrayBuffer(),extension:"png"})}catch{}
+  xDash(wb,dashSheet(),logo);
+  for(const [n,r,w,t] of [["Ventas",rows,[11,24,24,11,5,9,12,14,11,14,11,9,12],"Registro de ventas"],["Por cobrar",deu,[24,20,18,22,14,13,10,12,14,6],"Clientes con saldo pendiente"],["Clientes",cl,[24,14,24,13,10,24,14,14,5,26,14,9,14,12],"Base de clientes"],["Stock",st,[11,24,13,9,9,8,8,16],"Inventario de productos"],["Pagos",pg,[11,24,11,11,13],"Pagos recibidos"],["Costos",cs,[11,22,10,10,8,8,8,9,8,10,10,10,9],"Costos y precios por producto"],["Gastos",gs,[11,11,6,22,28,13,12],"Gastos del negocio"]])xHoja(wb,n,r,w,t,logo);
+  const buf=await wb.xlsx.writeBuffer();const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));a.download=`Honey Miel ${hoy()}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),8000);
   toast("Excel descargado");
 }
 $("bXls").addEventListener("click",exportar);
+const XC={honey:"FFF5B400",brown:"FF2A1A08",cream:"FFFFF1C2",card:"FFFBF7EF",line:"FFEADFCA",due:"FFC2410C",ok:"FF3F7D20",white:"FFFFFFFF"};
+const xFill=c=>({type:"pattern",pattern:"solid",fgColor:{argb:c}});
+const NUM="#,##0;[Red]-#,##0",PCT="0%;[Red]-0%",FEC="dd/mm/yyyy";
+function xBanner(ws,titulo,sub,ncol,logo){
+  ws.views=[{showGridLines:false}];
+  for(const r of [1,2,3])for(let c=1;c<=Math.max(ncol,8);c++)ws.getCell(r,c).fill=xFill(XC.honey);
+  ws.getRow(1).height=30;ws.getRow(2).height=20;ws.getRow(3).height=8;
+  ws.getColumn(1).width=Math.max(ws.getColumn(1).width||0,12);
+  const t=ws.getCell(1,2);t.value=titulo;t.font={name:"Calibri",size:18,bold:true,color:{argb:XC.brown}};t.alignment={vertical:"middle"};
+  const s2=ws.getCell(2,2);s2.value=sub;s2.font={size:10.5,italic:true,color:{argb:XC.brown}};
+  if(logo!=null)ws.addImage(logo,{tl:{col:0.15,row:0.1},ext:{width:58,height:58},editAs:"oneCell"});
+}
+function xHoja(wb,nombre,rows,widths,titulo,logo){
+  const ws=wb.addWorksheet(nombre,{properties:{tabColor:{argb:nombre==="Por cobrar"?XC.due:XC.honey}}});
+  const keys=rows.length?Object.keys(rows[0]):["Sin datos"];
+  keys.forEach((k,i)=>ws.getColumn(i+1).width=widths[i]||12);if(ws.getColumn(1).width<12)ws.getColumn(1).width=12;
+  xBanner(ws,`Honey Miel · ${titulo}`,`Te endulza bien · generado el ${pd(hoy()).toLocaleDateString("es-CO",{day:"numeric",month:"long",year:"numeric"})} · ${rows.length.toLocaleString("es-CO")} registros`,keys.length,logo);
+  const H=5;const hr=ws.getRow(H);keys.forEach((k,i)=>{const c=hr.getCell(i+1);c.value=k;c.font={bold:true,color:{argb:XC.cream}};c.fill=xFill(XC.brown);c.alignment={vertical:"middle",wrapText:true};c.border={bottom:{style:"thin",color:{argb:XC.honey}}}});hr.height=30;
+  rows.forEach((o,j)=>{const r=ws.getRow(H+1+j);keys.forEach((k,i)=>{const v=o[k];const c=r.getCell(i+1);c.value=v===""?null:v;
+    if(typeof v==="number"&&(Math.abs(v)>=1000||/valor|total|debe|saldo|pv|cv|costo|precio|margen \$|domicilio/i.test(k)))c.numFmt=NUM;else if(typeof v==="number"&&/%/.test(k))c.numFmt=PCT;else if(v instanceof Date)c.numFmt=FEC;
+    if(j%2)c.fill=xFill(XC.card);c.border={bottom:{style:"hair",color:{argb:XC.line}}};
+    if(/^(Estado)$/.test(k)&&v&&v!=="Pagado")c.font={bold:true,color:{argb:XC.due}};else if(/^(Debe|Saldo de la venta)$/.test(k)&&+v>0)c.font={bold:true,color:{argb:XC.due}}})});
+  ws.views=[{showGridLines:false,state:"frozen",ySplit:H,xSplit:nombre==="Clientes"||nombre==="Por cobrar"?1:0}];
+  if(rows.length)ws.autoFilter={from:{row:H,column:1},to:{row:H+rows.length,column:keys.length}};
+}
+function xDash(wb,M,logo){
+  const ws=wb.addWorksheet("Dashboard",{properties:{tabColor:{argb:XC.brown}}});
+  [30,15,14,14,14,13,14,14,12,12,12,13,24].forEach((w,i)=>ws.getColumn(i+1).width=w);
+  xBanner(ws,"Honey Miel · Dashboard de ventas",M.A[1][0]+" Te endulza bien.",13,logo);
+  const off=3;// filas del modelo empiezan después del banner (se omiten título y subtítulo del modelo)
+  const pctS=new Set(M.pct.map(([r,c])=>r+":"+c)),barS=new Map();for(const [r1,r2,col,dest] of M.bars){const vals=[];for(let r=r1;r<=r2;r++)vals.push(+(M.A[r]||[])[col]||0);const mx=Math.max(1,...vals);vals.forEach((v,i)=>barS.set((r1+i)+":"+dest,"█".repeat(Math.max(0,Math.round(v/mx*20)))))}
+  let zebra=0;
+  for(let i=2;i<M.A.length;i++){const src=M.A[i]||[];const r=ws.getRow(i+off);
+    if(M.tit.has(i)){const c=r.getCell(1);c.value=src[0];c.font={bold:true,size:13,color:{argb:XC.brown}};for(let k=1;k<=13;k++){r.getCell(k).fill=xFill(XC.honey)}r.height=22;zebra=0;continue}
+    if(M.hdr.has(i)){src.forEach((v,k)=>{if(v===""&&k)return;const c=r.getCell(k+1);c.value=v;c.font={bold:true,color:{argb:XC.cream}};c.fill=xFill(XC.brown);c.alignment={wrapText:true,vertical:"middle",horizontal:k?"right":"left"}});r.height=30;zebra=0;continue}
+    src.forEach((v,k)=>{const c=r.getCell(k+1);c.value=v===""?null:v;if(typeof v==="number"){c.numFmt=pctS.has(i+":"+k)?PCT:(Math.abs(v)>=1000||k?NUM:"0");if(k===0&&v>1900&&v<2100){c.numFmt="0";c.alignment={horizontal:"left"}}}else if(v instanceof Date)c.numFmt=FEC});
+    for(const [key,val] of barS)if(key.startsWith(i+":")){const c=r.getCell(+key.split(":")[1]+1);c.value=val;c.font={color:{argb:XC.honey}}}
+    if(src.length){if(zebra++%2)for(let k=1;k<=Math.max(src.length,1);k++)r.getCell(k).fill=xFill(XC.card);r.getCell(1).font={bold:true,color:{argb:XC.brown}};
+      if(/^Total|^Nota/.test(String(src[0]))){r.getCell(1).font={bold:!/^Nota/.test(src[0]),italic:/^Nota/.test(src[0]),color:{argb:XC.brown}}}}
+  }
+  ws.views=[{showGridLines:false,state:"frozen",ySplit:3}];
+}
+function dashSheet(){// hoja de resumen y análisis para el Excel
+  const A=[],pct=[],bars=[];const hk=hoy(),Y=hk.slice(0,4),Yp=String(+Y-1);
+  const T=v=>v.items.reduce((a,x)=>a+x.q*x.pv,0),Cs=v=>v.items.reduce((a,x)=>a+x.q*x.cv,0),U=v=>v.items.reduce((a,x)=>a+x.q,0);
+const tit=new Set(),hdr=new Set();let nh=false;
+  const row=(...c)=>{A.push(c);const i=A.length-1;if(nh){nh=false;if(c.length>1&&c.every(x=>typeof x==="string"||typeof x==="number"&&x>1900&&x<2100)&&typeof c[0]==="string")hdr.add(i)}return i};const blank=()=>A.push([]);
+  const title=t=>{blank();row(t);tit.add(A.length-1);nh=true};
+  const pc=(r,c)=>pct.push([r,c]);const bar=(r1,r2,col,dest)=>bars.push([r1,r2,col,dest]);
+  const ord=(o,n)=>Object.entries(o).sort((a,b)=>b[1].v-a[1].v).slice(0,n);
+  row("HONEY MIEL · DASHBOARD DE VENTAS");row(`Generado el ${pd(hk).toLocaleDateString("es-CO",{day:"numeric",month:"long",year:"numeric"})} desde la app. Valores en pesos.`);
+  // resumen general
+  const tv=D.V.reduce((a,v)=>a+T(v),0),tc=D.V.reduce((a,v)=>a+Cs(v),0),deu=deudores(),debe=deu.reduce((a,o)=>a+o.s,0);
+  const vy=D.V.filter(v=>v.f.startsWith(Y)),vyp=D.V.filter(v=>v.f.startsWith(Yp)&&v.f.slice(5)<=hk.slice(5));
+  const sy=vy.reduce((a,v)=>a+T(v),0),syp=vyp.reduce((a,v)=>a+T(v),0);
+  title("RESUMEN");
+  row("Ventas totales (todos los años)",tv);row("Número de ventas",D.V.length);row("Clientes",D.C.length);
+  let r=row("Margen total (ventas − costo)",tv-tc,tv?(tv-tc)/tv:0);pc(r,2);
+  row(`Ventas ${Y} (a la fecha)`,sy);r=row(`Ventas ${Yp} a la misma fecha`,syp,syp?(sy-syp)/syp:0);pc(r,2);
+  row("Por cobrar hoy",debe);row("Clientes que deben",deu.length);
+  // por año
+  const yrs=[...new Set(D.V.map(v=>v.f.slice(0,4)))].sort();const vistos=new Set(),primer={};
+  for(const v of [...D.V].sort((a,b)=>a.f.localeCompare(b.f)))if(!(v.cli in primer))primer[v.cli]=v.f.slice(0,4);
+  title("VENTAS POR AÑO");row("Año","Ventas","N° ventas","Unidades","Margen $","Margen %","Gastos","Utilidad","Crecimiento","Clientes que compraron","Clientes nuevos","Compra promedio","");
+  const y1=A.length;let prevV=0;
+  for(const y of yrs){const vs=D.V.filter(v=>v.f.startsWith(y));const sv=vs.reduce((a,v)=>a+T(v),0),sc=vs.reduce((a,v)=>a+Cs(v),0);const g=(D.G||[]).filter(g=>g.f.startsWith(y)).reduce((a,g)=>a+g.v,0);
+    const cls=new Set(vs.map(v=>v.cli));const nuevos=[...cls].filter(c=>primer[c]===y).length;
+    r=row(+y,sv,vs.length,vs.reduce((a,v)=>a+U(v),0),sv-sc,sv?(sv-sc)/sv:0,g,sv-sc-g,prevV?(sv-prevV)/prevV:"",cls.size,nuevos,vs.length?Math.round(sv/vs.length):0);pc(r,5);if(prevV)pc(r,8);prevV=sv}
+  bar(y1,A.length-1,1,12);
+  {const g0=(D.G||[]).map(g=>g.f.slice(0,4)).sort()[0];if(g0&&yrs[0]<g0)row(`Nota: hay gastos registrados desde ${g0}. En los años anteriores la utilidad es igual al margen.`)}
+  // estado de pago
+  title("ESTADO DE PAGO (TODAS LAS VENTAS)");row("Estado","N° ventas","Valor ventas","Saldo pendiente");
+  const est={Pagado:[0,0,0],"Abonó una parte":[0,0,0],Debe:[0,0,0]};for(const v of D.V){const sd=saldo(v),k=!sd?"Pagado":pagado(v)?"Abonó una parte":"Debe";est[k][0]++;est[k][1]+=T(v);est[k][2]+=sd}
+  for(const k in est)row(k,...est[k]);
+  title("POR COBRAR SEGÚN ANTIGÜEDAD");row("Antigüedad","N° ventas","Saldo","");const ag=[["0 a 15 días",0,15],["16 a 30 días",16,30],["31 a 60 días",31,60],["Más de 60 días",61,1e9]];const a1=A.length;
+  for(const [n,d1,d2] of ag){const vs=D.V.filter(v=>saldo(v)&&dias(v.f)>=d1&&dias(v.f)<=d2);row(n,vs.length,vs.reduce((a,v)=>a+saldo(v),0))}bar(a1,A.length-1,2,3);
+  title("CLIENTES QUE DEBEN");row("Cliente","N° ventas","Debe","Venta más antigua","Días");for(const o of deu.slice(0,25))row(cli(o.id).n,o.n,o.s,pd(o.old),dias(o.old));
+  // año actual mes a mes
+  title(`${Y} MES A MES`);row("Mes","Ventas","Costo productos","Margen","Gastos fijos","Otros gastos","Utilidad","Acumulada","N° ventas","");const m1=A.length;let acu=0;
+  for(let i=1;i<=12;i++){const k=Y+"-"+String(i).padStart(2,"0");if(k>hk.slice(0,7))break;const vs=D.V.filter(v=>mesDe(v.f)===k);const sv=vs.reduce((a,v)=>a+T(v),0),sc=vs.reduce((a,v)=>a+Cs(v),0);const gx=gastosMes(k);const u=sv-sc-gx.fijos-gx.otros;acu+=u;row(MESES[i-1],sv,sc,sv-sc,gx.fijos,gx.otros,u,acu,vs.length)}
+  bar(m1,A.length-1,1,9);
+  // productos
+  const prodY={};for(const v of vy)for(const x of v.items){const o=prodY[x.c]||(prodY[x.c]={u:0,v:0,m:0});o.u+=x.q;o.v+=x.q*x.pv;o.m+=x.q*(x.pv-x.cv)}
+  title(`PRODUCTOS ${Y}`);row("Producto","Unidades","Ventas","Margen $","Margen %","% de las ventas","");const p1=A.length;
+  for(const [c,o] of ord(prodY,20)){r=row(c,o.u,o.v,o.m,o.v?o.m/o.v:0,sy?o.v/sy:0);pc(r,4);pc(r,5)}bar(p1,A.length-1,2,6);
+  const pa={};for(const v of D.V)for(const x of v.items){const o=pa[x.c]||(pa[x.c]={v:0,y:{}});o.v+=x.q*x.pv;o.y[v.f.slice(0,4)]=(o.y[v.f.slice(0,4)]||0)+x.q*x.pv}
+  title("VENTAS POR PRODUCTO Y AÑO");row("Producto",...yrs.map(Number),"Total");for(const [c,o] of ord(pa,20))row(c,...yrs.map(y=>o.y[y]||0),o.v);
+  // clientes
+  const cy={};for(const v of vy){const o=cy[v.cli]||(cy[v.cli]={v:0,n:0,u:""});o.v+=T(v);o.n++;if(v.f>o.u)o.u=v.f}
+  title(`MEJORES CLIENTES ${Y}`);row("Cliente","Ventas","N° compras","Compra promedio","Última compra","Tipo","Ciudad","Saldo hoy","");const c1=A.length;
+  const sal={};for(const o of deu)sal[o.id]=o.s;
+  for(const [id,o] of ord(cy,20)){const c=cli(id);row(c.n,o.v,o.n,Math.round(o.v/o.n),pd(o.u),c.tipo==="dist"?"Distribuidor":"Detal",c.mun||"",sal[id]||0)}bar(c1,A.length-1,1,8);
+  // por tipo, medio, ciudad
+  const grp=(f,vs)=>{const o={};for(const v of vs){const k=f(v);(o[k]=o[k]||{v:0,n:0}).v+=T(v);o[k].n++}return o};
+  const tipoY=grp(v=>cli(v.cli).tipo==="dist"?"Distribuidor":"Detal",vy),tipoA=grp(v=>cli(v.cli).tipo==="dist"?"Distribuidor":"Detal",D.V);
+  title("DETAL VS DISTRIBUIDOR");row("Tipo",`Ventas ${Y}`,`% ${Y}`,"Ventas todos los años","% total");for(const k of ["Detal","Distribuidor"]){r=row(k,tipoY[k]?.v||0,sy?(tipoY[k]?.v||0)/sy:0,tipoA[k]?.v||0,tv?(tipoA[k]?.v||0)/tv:0);pc(r,2);pc(r,4)}
+  const med={};for(const v of D.V)for(const p of v.pagos)if(p.f.startsWith(Y))(med[p.m]=med[p.m]||{v:0,n:0}).v+=p.v,med[p.m].n++;const tm=Object.values(med).reduce((a,o)=>a+o.v,0);
+  title(`CÓMO TE PAGARON EN ${Y}`);row("Medio","Valor","N° pagos","%","");const d1=A.length;for(const [k,o] of ord(med,10)){r=row(k,o.v,o.n,tm?o.v/tm:0);pc(r,3)}bar(d1,A.length-1,1,4);
+  const ciu=grp(v=>(cli(v.cli).mun||"").trim()||"Sin ciudad",vy);
+  title(`VENTAS POR CIUDAD ${Y}`);row("Ciudad","Ventas","N° ventas","%");for(const [k,o] of ord(ciu,12)){r=row(k,o.v,o.n,sy?o.v/sy:0);pc(r,3)}
+  // gastos
+  const gc={};for(const g of (D.G||[]))if(g.f.startsWith(Y))(gc[g.cat]=gc[g.cat]||{v:0}).v+=g.v;const tg=Object.values(gc).reduce((a,o)=>a+o.v,0);
+  title(`GASTOS POR CATEGORÍA ${Y}`);row("Categoría","Valor","% de los gastos","Fijo","");const g1=A.length;for(const [k,o] of ord(gc,20)){r=row(k,o.v,tg?o.v/tg:0,esFijo(k)?"Sí":"No");pc(r,2)}row("Total",tg);bar(g1,A.length-2,1,4);
+  const pr=presDe(ymd(new Date()).slice(0,7))||(D.pres||[]).slice().sort((a,b)=>a.desde.localeCompare(b.desde))[0];
+  if(pr){title(`PRESUPUESTO DE GASTOS FIJOS (desde ${nomMes(pr.desde)})`);row("Ítem","Categoría","Valor al mes");for(const it of pr.items)row(it.n,it.cat,+it.v);row("Total","",pr.items.reduce((a,i)=>a+(+i.v||0),0))}
+  return {A,pct,bars,tit,hdr};
+}
 function copia(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:"application/json"}));a.download=`Honey Miel copia ${hoy()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast("Copia descargada")}
-const APPVER=7;
+const APPVER=9;
 async function importar(f){
   let h;try{h=JSON.parse(await f.text())}catch{return $("ajImpMsg").innerHTML='<p class="due">Ese archivo no se pudo leer.</p>'}
   const partes=h?.app==="honey-miel-paquete"&&Array.isArray(h.partes)?h.partes:[h];
