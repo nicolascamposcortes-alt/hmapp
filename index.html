@@ -587,7 +587,7 @@ function limpiarInF(){inF={};guardaInF()}
 for(const [id,k] of [["iAno","y"],["iMes","m"],["iPro","p"],["iTip","t"],["iCiu","c"],["iPag","g"]])$(id).addEventListener("input",()=>{inF[k]=$(id).value;if(k==="m"||k==="y"){inF.y=$("iAno").value;inF.m=$("iMes").value}guardaInF()});
 $("iClr").addEventListener("click",limpiarInF);
 const FIJOS_DEF=["Planilla","Aporte casa","Ahorro Honey Miel","Facturación electrónica","Salario","Seguro de Vida","Spotify","Apple","Celular","Diezmo"];
-const esFijo=c=>(D.fijos||FIJOS_DEF).includes(c);
+const esFijo=c=>(D.fijos||FIJOS_DEF).includes(c)||(D.pres||[]).some(p=>p.items.some(i=>i.cat===c));
 const presDe=k=>(D.pres||[]).filter(p=>p.desde<=k).sort((a,b)=>b.desde.localeCompare(a.desde))[0]||null;
 function gastosMes(x){// gastos del mes: lo registrado, y donde hay presupuesto fijo, el mayor entre presupuesto y registrado por categoría
   const by={};let real=0;for(const g of (D.G||[]))if(mesDe(g.f)===x){by[g.cat]=(by[g.cat]||0)+g.v;real+=g.v}
@@ -963,7 +963,7 @@ document.addEventListener("click",e=>{
   const g=e.target.closest("[data-go]");if(g)return go(g.dataset.go);
 });
 /* ---------- gastos ---------- */
-const CATS=["Planilla","Aporte casa","Ahorro Honey Miel","Ahorro XTB","Pauta","Facturación electrónica","Mercadeo / Canva","Papelería","Salario","Gasolina","Fletes","Seguro de Vida","Spotify","Apple","Celular","Otros","Diezmo"];
+const CATS=["Planilla","Aporte casa","Ahorro Honey Miel","Ahorro XTB","Pauta","Licencia Claude","Facturación electrónica","Mercadeo / Canva","Papelería","Salario","Gasolina","Fletes","Seguro de Vida","Spotify","Apple","Celular","Otros","Diezmo"];
 const GMED=["Efectivo","Nequi","Davi-Plata","Transferencia","Tarjeta"];
 function rGastos(){
   const G=D.G||[];const ys=[...new Set([hoy().slice(0,4),...G.map(g=>g.f.slice(0,4))])].sort().reverse(),first=!$("gMes").dataset.t;
@@ -1021,17 +1021,17 @@ async function exportar(){
   if(!window.ExcelJS){toast("Preparando el Excel…");try{await cargaJS("exceljs.min.js")}catch{return toast("No se pudo cargar el exportador. Revisa que exceljs.min.js esté subido a GitHub.")}}
   const vs=[...D.V].sort((a,b)=>a.f.localeCompare(b.f)),rows=[];
   for(const v of vs){const c=cli(v.cli),med=[...new Set(v.pagos.map(p=>p.m))].join(" + ")||"Por cobrar";
-    v.items.forEach((x,i)=>rows.push({Mes:MESES[pd(v.f).getMonth()],Cliente:c.n,"Dirección":c.dir||"",PRODUCTO:x.c,"#":x.q,PV:x.pv,"Total Venta":x.q*x.pv,Domiciliario:i?"":v.domi||"","$ Domicilio":i||!v.domV?"":v.domV,"Medio Pago":med,Fecha:pd(v.f),Estado:saldo(v)?(pagado(v)?"Abonó":"Debe"):"Pagado","Saldo de la venta":i?"":saldo(v)}))}
+    v.items.forEach((x,i)=>rows.push({Mes:MESES[pd(v.f).getMonth()],Cliente:c.n,"Dirección":c.dir||"",PRODUCTO:x.c,"#":x.q,PV:x.pv,"Total Venta":x.q*x.pv,Domiciliario:i?"":v.domi||"","$ Domicilio":i||!v.domV?"":v.domV,"Medio Pago":med,Fecha:pd(v.f),Estado:saldo(v)?(pagado(v)?"Abonó":"Debe"):"Pagado","Saldo de la venta":i?"":saldo(v),"Año":+v.f.slice(0,4),Costo:x.q*x.cv,"Tipo cliente":c.tipo==="dist"?"Distribuidor":"Detal",Ciudad:(c.mun||"").trim()||"Sin ciudad"}))}
   const deu=deudores().map(o=>{const c=cli(o.id);return{Cliente:c.n,Contacto:c.contacto||"","Teléfono contacto":c.contacto?(c.coIgual===false?c.coTel||"":"(mismo del cliente)"):"","Dirección contacto":c.contacto&&c.coIgual===false?c.coDir||"":"","Teléfono":c.tel||"",Tipo:c.tipo==="dist"?"Distribuidor":"Detal","Ventas con saldo":o.n,"Debe":o.s,"Venta más antigua":pd(o.old),"Días":dias(o.old)}});
   const cl=D.C.map(c=>{const v=D.V.filter(v=>v.cli===c.id);return{Cliente:c.n,"Teléfono":c.tel||"","Dirección":c.dir||"",Tipo:c.tipo==="dist"?"Distribuidor":"Detal","Factura electrónica":c.fe?"Sí":"","Razón social":c.rs||"","Tipo documento":c.fe?IDTN[c.idt]||c.idt||"":"","Número documento":c.nid||"",DV:c.dv||"",Correo:c.correo||"",Ciudad:c.mun||"",Compras:v.length,"Total comprado":v.reduce((a,x)=>a+tot(x),0),Debe:v.reduce((a,x)=>a+saldo(x),0)}});
   const st=D.P.map(p=>({Producto:p.c,Detalle:p.d||"",Tipo:p.tipo==="dist"?"Distribuidor":"Detal",PV:p.pv,CV:p.cv,Stock:stk(p),"Mínimo":holder(p)===p?p.min:"","Comparte stock con":holder(p)!==p?holder(p).c:""}));
-  const pg=[];for(const v of D.V)for(const p of v.pagos)pg.push({Fecha:pd(p.f),Cliente:cli(v.cli).n,"Fecha venta":pd(v.f),Valor:p.v,Medio:p.m});pg.sort((a,b)=>a.Fecha-b.Fecha);
-  const gs=[...(D.G||[])].sort((a,b)=>a.f.localeCompare(b.f)).map(g=>({Fecha:pd(g.f),Mes:MESES[pd(g.f).getMonth()],"Año":+g.f.slice(0,4),"Categoría":g.cat,Detalle:g.nota||"",Medio:g.m||"",Valor:g.v}));
+  const pg=[];for(const v of D.V)for(const p of v.pagos)pg.push({Fecha:pd(p.f),Cliente:cli(v.cli).n,"Fecha venta":pd(v.f),Valor:p.v,Medio:p.m,"Año":+p.f.slice(0,4)});pg.sort((a,b)=>a.Fecha-b.Fecha);
+  const gs=[...(D.G||[])].sort((a,b)=>a.f.localeCompare(b.f)).map(g=>({Fecha:pd(g.f),Mes:MESES[pd(g.f).getMonth()],"Año":+g.f.slice(0,4),"Categoría":g.cat,Detalle:g.nota||"",Medio:g.m||"",Valor:g.v,Tipo:esFijo(g.cat)?"Fijo":"Otro"}));
   const cs=D.P.map(p=>{const o={Producto:p.c,Detalle:p.d||""};for(const [k,n] of DESG)o["Costo "+n.toLowerCase()]=p.cost?.[k]||"";Object.assign(o,{"Costo (CV)":p.cv,"Precio (PV)":p.pv,"Margen $":p.pv-p.cv,"Margen %":p.pv?Math.round((p.pv-p.cv)/p.pv*100)/100:""});return o});
   const wb=new ExcelJS.Workbook();wb.creator="Honey Miel";wb.created=new Date();
   let logo=null;try{logo=wb.addImage({buffer:await (await fetch("logo.png")).arrayBuffer(),extension:"png"})}catch{}
   xDash(wb,dashSheet(),logo);
-  for(const [n,r,w,t] of [["Ventas",rows,[11,24,24,11,5,9,12,14,11,14,11,9,12],"Registro de ventas"],["Por cobrar",deu,[24,20,18,22,14,13,10,12,14,6],"Clientes con saldo pendiente"],["Clientes",cl,[24,14,24,13,10,24,14,14,5,26,14,9,14,12],"Base de clientes"],["Stock",st,[11,24,13,9,9,8,8,16],"Inventario de productos"],["Pagos",pg,[11,24,11,11,13],"Pagos recibidos"],["Costos",cs,[11,22,10,10,8,8,8,9,8,10,10,10,9],"Costos y precios por producto"],["Gastos",gs,[11,11,6,22,28,13,12],"Gastos del negocio"]])xHoja(wb,n,r,w,t,logo);
+  for(const [n,r,w,t] of [["Ventas",rows,[11,24,24,11,5,9,12,14,11,14,11,9,12,7,11,13,16],"Registro de ventas"],["Por cobrar",deu,[24,20,18,22,14,13,10,12,14,6],"Clientes con saldo pendiente"],["Clientes",cl,[24,14,24,13,10,24,14,14,5,26,14,9,14,12],"Base de clientes"],["Stock",st,[11,24,13,9,9,8,8,16],"Inventario de productos"],["Pagos",pg,[11,24,11,11,13,7],"Pagos recibidos"],["Costos",cs,[11,22,10,10,8,8,8,9,8,10,10,10,9],"Costos y precios por producto"],["Gastos",gs,[11,11,6,22,28,13,12,8],"Gastos del negocio"]])xHoja(wb,n,r,w,t,logo);
   const buf=await wb.xlsx.writeBuffer();const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));a.download=`Honey Miel ${hoy()}.xlsx`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),8000);
   toast("Excel descargado");
 }
@@ -1065,7 +1065,7 @@ function xDash(wb,M,logo){
   const ws=wb.addWorksheet("Dashboard",{properties:{tabColor:{argb:XC.brown}}});
   [30,15,14,14,14,13,14,14,12,12,12,13,24].forEach((w,i)=>ws.getColumn(i+1).width=w);
   xBanner(ws,"Honey Miel · Dashboard de ventas",M.A[1][0]+" Te endulza bien.",13,logo);
-  const off=3;// filas del modelo empiezan después del banner (se omiten título y subtítulo del modelo)
+  const fin=xDyn(ws,M);const off=fin-1;// el bloque por año va primero; luego el resumen fijo
   const pctS=new Set(M.pct.map(([r,c])=>r+":"+c)),barS=new Map();for(const [r1,r2,col,dest] of M.bars){const vals=[];for(let r=r1;r<=r2;r++)vals.push(+(M.A[r]||[])[col]||0);const mx=Math.max(1,...vals);vals.forEach((v,i)=>barS.set((r1+i)+":"+dest,"█".repeat(Math.max(0,Math.round(v/mx*20)))))}
   let zebra=0;
   for(let i=2;i<M.A.length;i++){const src=M.A[i]||[];const r=ws.getRow(i+off);
@@ -1076,7 +1076,71 @@ function xDash(wb,M,logo){
     if(src.length){if(zebra++%2)for(let k=1;k<=Math.max(src.length,1);k++)r.getCell(k).fill=xFill(XC.card);r.getCell(1).font={bold:true,color:{argb:XC.brown}};
       if(/^Total|^Nota/.test(String(src[0]))){r.getCell(1).font={bold:!/^Nota/.test(src[0]),italic:/^Nota/.test(src[0]),color:{argb:XC.brown}}}}
   }
-  ws.views=[{showGridLines:false,state:"frozen",ySplit:3}];
+  ws.views=[{showGridLines:false,state:"frozen",ySplit:5}];
+  wb.calcProperties={fullCalcOnLoad:true};
+}
+function xDyn(ws,M){// bloque con selector de año: fórmulas sobre las hojas Ventas, Pagos y Gastos
+  const yrs=M.yrs;let R=5;
+  const sel=ws.getCell(R,1);sel.value="AÑO A VER  ▸";sel.font={bold:true,size:13,color:{argb:XC.brown}};sel.alignment={horizontal:"right"};
+  const c=ws.getCell(R,2);c.value="Todos";c.font={bold:true,size:14,color:{argb:XC.brown}};c.fill=xFill(XC.cream);c.alignment={horizontal:"center"};c.border={top:{style:"medium",color:{argb:XC.honey}},bottom:{style:"medium",color:{argb:XC.honey}},left:{style:"medium",color:{argb:XC.honey}},right:{style:"medium",color:{argb:XC.honey}}};
+  c.dataValidation={type:"list",allowBlank:false,formulae:['"Todos,'+yrs.join(",")+'"'],showErrorMessage:true,errorTitle:"Año",error:"Escoge Todos o un año de la lista"};
+  const n=ws.getCell(R,3);n.value="← toca la celda y escoge Todos o un año. Todo este bloque cambia solo.";n.font={italic:true,size:10,color:{argb:XC.brown}};
+  ws.getRow(R).height=24;
+  ws.getCell("Z5").value={formula:'IF($B$5="Todos",0,$B$5)',result:0};ws.getCell("AA5").value={formula:'IF($B$5="Todos",9999,$B$5)',result:9999};ws.getColumn(26).hidden=true;ws.getColumn(27).hidden=true;
+  const YV='Ventas!$N:$N,">="&$Z$5,Ventas!$N:$N,"<="&$AA$5',YP='Pagos!$F:$F,">="&$Z$5,Pagos!$F:$F,"<="&$AA$5',YG='Gastos!$C:$C,">="&$Z$5,Gastos!$C:$C,"<="&$AA$5';
+  const T=v=>v.items.reduce((a,x)=>a+x.q*x.pv,0),Cs=v=>v.items.reduce((a,x)=>a+x.q*x.cv,0);
+  const tit=t=>{R+=2;const r=ws.getRow(R);r.getCell(1).value=t;r.getCell(1).font={bold:true,size:13,color:{argb:XC.brown}};for(let k=1;k<=13;k++)r.getCell(k).fill=xFill(XC.honey);r.height=22;R++};
+  const hdr=h=>{const r=ws.getRow(R);h.forEach((v,k)=>{if(v==="")return;const x=r.getCell(k+1);x.value=v;x.font={bold:true,color:{argb:XC.cream}};x.fill=xFill(XC.brown);x.alignment={wrapText:true,vertical:"middle",horizontal:k?"right":"left"}});r.height=30;R++};
+  let z=0;const put=(cells,fmts)=>{const r=ws.getRow(R);cells.forEach((v,k)=>{const x=r.getCell(k+1);if(v&&typeof v==="object"&&v.f)x.value={formula:v.f,result:v.r};else x.value=v;const f=fmts?.[k];if(f)x.numFmt=f;if(k===0)x.font={bold:true,color:{argb:XC.brown}};if(f==="BAR")x.font={color:{argb:XC.honey}},x.numFmt=undefined;if(z%2)x.fill=xFill(XC.card)});z++;R++;return R-1};
+  const bar=(col,r1,r2,r)=>({f:`IFERROR(REPT("█",MAX(0,ROUND(${col}${r}/MAX(${col}$${r1}:${col}$${r2})*20,0))),"")`,r:""});
+  const N="#,##0;[Red]-#,##0",P="0%;[Red]-0%";
+  // resumen del año
+  const tv=D.V.reduce((a,v)=>a+T(v),0),tc=D.V.reduce((a,v)=>a+Cs(v),0),tg=(D.G||[]).reduce((a,g)=>a+g.v,0),nl=D.V.length,deb=D.V.reduce((a,v)=>a+saldo(v),0);
+  tit("RESUMEN DEL AÑO ESCOGIDO");z=0;
+  const rV=put(["Ventas",{f:`SUMIFS(Ventas!$G:$G,${YV})`,r:tv}],[,N]);
+  put(["Número de ventas",{f:`COUNTIFS(Ventas!$M:$M,"<>",${YV})`,r:nl}],[,N]);
+  put(["Unidades vendidas",{f:`SUMIFS(Ventas!$E:$E,${YV})`,r:D.V.reduce((a,v)=>a+v.items.reduce((b,x)=>b+x.q,0),0)}],[,N]);
+  const rC=put(["Costo de los productos",{f:`SUMIFS(Ventas!$O:$O,${YV})`,r:tc}],[,N]);
+  const rM=put(["Margen (ventas − costo)",{f:`B${rV}-B${rC}`,r:tv-tc},{f:`IFERROR(B${R}/B${rV},0)`,r:tv?(tv-tc)/tv:0}],[,N,P]);
+  const rG=put(["Gastos registrados",{f:`SUMIFS(Gastos!$G:$G,${YG})`,r:tg}],[,N]);
+  put(["Utilidad (margen − gastos)",{f:`B${rM}-B${rG}`,r:tv-tc-tg}],[,N]);
+  put(["Compra promedio por venta",{f:`IFERROR(B${rV}/B${rV+1},0)`,r:nl?Math.round(tv/nl):0}],[,N]);
+  put(["Saldo por cobrar de esas ventas",{f:`SUMIFS(Ventas!$M:$M,${YV})`,r:deb}],[,N]);
+  // estado de pago
+  tit("ESTADO DE PAGO");hdr(["Estado","N° ventas","Valor ventas","Saldo pendiente"]);z=0;
+  for(const [k,lab] of [["Pagado","Pagado"],["Abonó","Abonó una parte"],["Debe","Debe"]]){const vs=D.V.filter(v=>{const sd=saldo(v);return k==="Pagado"?!sd:k==="Abonó"?sd&&pagado(v):sd&&!pagado(v)});
+    put([lab,{f:`COUNTIFS(Ventas!$L:$L,"${k}",Ventas!$M:$M,"<>",${YV})`,r:vs.length},{f:`SUMIFS(Ventas!$G:$G,Ventas!$L:$L,"${k}",${YV})`,r:vs.reduce((a,v)=>a+T(v),0)},{f:`SUMIFS(Ventas!$M:$M,Ventas!$L:$L,"${k}",${YV})`,r:vs.reduce((a,v)=>a+saldo(v),0)}],[,N,N,N])}
+  // mes a mes
+  tit("MES A MES (con Todos: suma de todos los años en cada mes)");hdr(["Mes","Ventas","Costo productos","Margen","Gastos fijos","Otros gastos","Utilidad","Acumulada","N° ventas",""]);z=0;const m1=R;const TT=[0,0,0,0,0,0,0];let ACU=0;
+  MESES.forEach((mn,i)=>{const r=R;const vs=D.V.filter(v=>+v.f.slice(5,7)===i+1),gs=(D.G||[]).filter(g=>+g.f.slice(5,7)===i+1);const sv=vs.reduce((a,v)=>a+T(v),0),sc=vs.reduce((a,v)=>a+Cs(v),0),gf=gs.filter(g=>esFijo(g.cat)).reduce((a,g)=>a+g.v,0),go=gs.reduce((a,g)=>a+g.v,0)-gf;ACU+=sv-sc-gf-go;[sv,sc,sv-sc,gf,go,sv-sc-gf-go,vs.length].forEach((x,k)=>TT[k]+=x);
+    put([mn,{f:`SUMIFS(Ventas!$G:$G,Ventas!$A:$A,"${mn}",${YV})`,r:sv},{f:`SUMIFS(Ventas!$O:$O,Ventas!$A:$A,"${mn}",${YV})`,r:sc},{f:`B${r}-C${r}`,r:sv-sc},{f:`SUMIFS(Gastos!$G:$G,Gastos!$B:$B,"${mn}",Gastos!$H:$H,"Fijo",${YG})`,r:gf},{f:`SUMIFS(Gastos!$G:$G,Gastos!$B:$B,"${mn}",Gastos!$H:$H,"Otro",${YG})`,r:go},{f:`D${r}-E${r}-F${r}`,r:sv-sc-gf-go},{f:i?`H${r-1}+G${r}`:`G${r}`,r:ACU},{f:`COUNTIFS(Ventas!$A:$A,"${mn}",Ventas!$M:$M,"<>",${YV})`,r:vs.length},bar("B",m1,m1+11,r)],[,N,N,N,N,N,N,N,N,"BAR"])});
+  {const r=R;put(["Total",...["B","C","D","E","F","G"].map((L,k)=>({f:`SUM(${L}${m1}:${L}${m1+11})`,r:TT[k]})),"",{f:`SUM(I${m1}:I${m1+11})`,r:TT[6]}],[,N,N,N,N,N,N,,N])}
+  // productos
+  const pa={};for(const v of D.V)for(const x of v.items){const o=pa[x.c]||(pa[x.c]={u:0,v:0,c:0});o.u+=x.q;o.v+=x.q*x.pv;o.c+=x.q*x.cv}
+  const pl=Object.entries(pa).sort((a,b)=>b[1].v-a[1].v);
+  tit("PRODUCTOS");hdr(["Producto","Unidades","Ventas","Margen $","Margen %","% de las ventas",""]);z=0;const p1=R,p2=R+pl.length-1;
+  for(const [k,o] of pl){const r=R;put([k,{f:`SUMIFS(Ventas!$E:$E,Ventas!$D:$D,"${k}",${YV})`,r:o.u},{f:`SUMIFS(Ventas!$G:$G,Ventas!$D:$D,"${k}",${YV})`,r:o.v},{f:`C${r}-SUMIFS(Ventas!$O:$O,Ventas!$D:$D,"${k}",${YV})`,r:o.v-o.c},{f:`IFERROR(D${r}/C${r},0)`,r:o.v?(o.v-o.c)/o.v:0},{f:`IFERROR(C${r}/$B$${rV},0)`,r:tv?o.v/tv:0},bar("C",p1,p2,r)],[,N,N,N,P,P,"BAR"])}
+  // detal vs distribuidor
+  tit("DETAL VS DISTRIBUIDOR");hdr(["Tipo","Ventas","% de las ventas","Margen $","N° ventas"]);z=0;
+  for(const k of ["Detal","Distribuidor"]){const r=R;const vs=D.V.filter(v=>(cli(v.cli).tipo==="dist"?"Distribuidor":"Detal")===k);put([k,{f:`SUMIFS(Ventas!$G:$G,Ventas!$P:$P,"${k}",${YV})`,r:vs.reduce((a,v)=>a+T(v),0)},{f:`IFERROR(B${r}/$B$${rV},0)`,r:tv?vs.reduce((a,v)=>a+T(v),0)/tv:0},{f:`B${r}-SUMIFS(Ventas!$O:$O,Ventas!$P:$P,"${k}",${YV})`,r:vs.reduce((a,v)=>a+T(v)-Cs(v),0)},{f:`COUNTIFS(Ventas!$P:$P,"${k}",Ventas!$M:$M,"<>",${YV})`,r:vs.length}],[,N,P,N,N])}
+  // medios de pago
+  const md={},mn={};for(const v of D.V)for(const p of v.pagos){md[p.m]=(md[p.m]||0)+p.v;mn[p.m]=(mn[p.m]||0)+1}const ml=Object.entries(md).sort((a,b)=>b[1]-a[1]);
+  tit("CÓMO TE PAGARON (por la fecha del pago)");hdr(["Medio","Valor","N° pagos","%",""]);z=0;const q1=R,q2=R+ml.length-1;let tP=0;for(const [,v] of ml)tP+=v;
+  for(const [k,v] of ml){const r=R;put([k,{f:`SUMIFS(Pagos!$D:$D,Pagos!$E:$E,"${k}",${YP})`,r:v},{f:`COUNTIFS(Pagos!$E:$E,"${k}",${YP})`,r:mn[k]},{f:`IFERROR(B${r}/SUM(B$${q1}:B$${q2}),0)`,r:tP?v/tP:0},bar("B",q1,q2,r)],[,N,N,P,"BAR"])}
+  // ciudades
+  const cd={},cn={};for(const v of D.V){const k=(cli(v.cli).mun||"").trim()||"Sin ciudad";cd[k]=(cd[k]||0)+T(v);cn[k]=(cn[k]||0)+1}const cl=Object.entries(cd).sort((a,b)=>b[1]-a[1]).slice(0,25);
+  tit("VENTAS POR CIUDAD");hdr(["Ciudad","Ventas","% de las ventas","N° ventas"]);z=0;
+  for(const [k,v] of cl){const r=R;const kk=k.replace(/"/g,'""');put([k,{f:`SUMIFS(Ventas!$G:$G,Ventas!$Q:$Q,"${kk}",${YV})`,r:v},{f:`IFERROR(B${r}/$B$${rV},0)`,r:tv?v/tv:0},{f:`COUNTIFS(Ventas!$Q:$Q,"${kk}",Ventas!$M:$M,"<>",${YV})`,r:cn[k]}],[,N,P,N])}
+  // mejores clientes (los 25 que más han comprado en total)
+  const cc={},cN={},cS={};for(const v of D.V){cc[v.cli]=(cc[v.cli]||0)+T(v);cN[v.cli]=(cN[v.cli]||0)+1;cS[v.cli]=(cS[v.cli]||0)+saldo(v)}const ccl=Object.entries(cc).sort((a,b)=>b[1]-a[1]).slice(0,25);
+  tit("MEJORES CLIENTES (los 25 que más han comprado en total)");hdr(["Cliente","Ventas en el año escogido","N° compras","Total histórico","Tipo","Ciudad","Saldo de esas ventas"]);z=0;
+  for(const [id,v] of ccl){const c=cli(id),kk=c.n.replace(/"/g,'""');put([c.n,{f:`SUMIFS(Ventas!$G:$G,Ventas!$B:$B,"${kk}",${YV})`,r:v},{f:`COUNTIFS(Ventas!$B:$B,"${kk}",Ventas!$M:$M,"<>",${YV})`,r:cN[id]},v,c.tipo==="dist"?"Distribuidor":"Detal",c.mun||"",{f:`SUMIFS(Ventas!$M:$M,Ventas!$B:$B,"${kk}",${YV})`,r:cS[id]}],[,N,N,N,,,N])}
+  // gastos por categoría
+  const gc={};for(const g of (D.G||[]))gc[g.cat]=(gc[g.cat]||0)+g.v;const gl=Object.entries(gc).sort((a,b)=>b[1]-a[1]);
+  tit("GASTOS POR CATEGORÍA (registrados)");hdr(["Categoría","Valor","% de los gastos","Tipo",""]);z=0;const g1=R,g2=R+gl.length-1;
+  for(const [k,v] of gl){const r=R;put([k,{f:`SUMIFS(Gastos!$G:$G,Gastos!$D:$D,"${k}",${YG})`,r:v},{f:`IFERROR(B${r}/$B$${rG},0)`,r:tg?v/tg:0},esFijo(k)?"Fijo":"Otro",bar("B",g1,g2,r)],[,N,P,,"BAR"])}
+  R+=1;const nt=ws.getCell(R,1);nt.value="Si no ves los números al cambiar el año, presiona F9 (o en el celular, cierra y abre el archivo). Debajo sigue el resumen fijo de todos los años.";nt.font={italic:true,size:10,color:{argb:XC.mute||"FF7A6548"}};
+  return R+2;
 }
 function dashSheet(){// hoja de resumen y análisis para el Excel
   const A=[],pct=[],bars=[];const hk=hoy(),Y=hk.slice(0,4),Yp=String(+Y-1);
@@ -1091,7 +1155,7 @@ const tit=new Set(),hdr=new Set();let nh=false;
   const tv=D.V.reduce((a,v)=>a+T(v),0),tc=D.V.reduce((a,v)=>a+Cs(v),0),deu=deudores(),debe=deu.reduce((a,o)=>a+o.s,0);
   const vy=D.V.filter(v=>v.f.startsWith(Y)),vyp=D.V.filter(v=>v.f.startsWith(Yp)&&v.f.slice(5)<=hk.slice(5));
   const sy=vy.reduce((a,v)=>a+T(v),0),syp=vyp.reduce((a,v)=>a+T(v),0);
-  title("RESUMEN");
+  title("RESUMEN GENERAL (TODOS LOS AÑOS)");
   row("Ventas totales (todos los años)",tv);row("Número de ventas",D.V.length);row("Clientes",D.C.length);
   let r=row("Margen total (ventas − costo)",tv-tc,tv?(tv-tc)/tv:0);pc(r,2);
   row(`Ventas ${Y} (a la fecha)`,sy);r=row(`Ventas ${Yp} a la misma fecha`,syp,syp?(sy-syp)/syp:0);pc(r,2);
@@ -1113,38 +1177,14 @@ const tit=new Set(),hdr=new Set();let nh=false;
   title("POR COBRAR SEGÚN ANTIGÜEDAD");row("Antigüedad","N° ventas","Saldo","");const ag=[["0 a 15 días",0,15],["16 a 30 días",16,30],["31 a 60 días",31,60],["Más de 60 días",61,1e9]];const a1=A.length;
   for(const [n,d1,d2] of ag){const vs=D.V.filter(v=>saldo(v)&&dias(v.f)>=d1&&dias(v.f)<=d2);row(n,vs.length,vs.reduce((a,v)=>a+saldo(v),0))}bar(a1,A.length-1,2,3);
   title("CLIENTES QUE DEBEN");row("Cliente","N° ventas","Debe","Venta más antigua","Días");for(const o of deu.slice(0,25))row(cli(o.id).n,o.n,o.s,pd(o.old),dias(o.old));
-  // año actual mes a mes
-  title(`${Y} MES A MES`);row("Mes","Ventas","Costo productos","Margen","Gastos fijos","Otros gastos","Utilidad","Acumulada","N° ventas","");const m1=A.length;let acu=0;
-  for(let i=1;i<=12;i++){const k=Y+"-"+String(i).padStart(2,"0");if(k>hk.slice(0,7))break;const vs=D.V.filter(v=>mesDe(v.f)===k);const sv=vs.reduce((a,v)=>a+T(v),0),sc=vs.reduce((a,v)=>a+Cs(v),0);const gx=gastosMes(k);const u=sv-sc-gx.fijos-gx.otros;acu+=u;row(MESES[i-1],sv,sc,sv-sc,gx.fijos,gx.otros,u,acu,vs.length)}
-  bar(m1,A.length-1,1,9);
-  // productos
-  const prodY={};for(const v of vy)for(const x of v.items){const o=prodY[x.c]||(prodY[x.c]={u:0,v:0,m:0});o.u+=x.q;o.v+=x.q*x.pv;o.m+=x.q*(x.pv-x.cv)}
-  title(`PRODUCTOS ${Y}`);row("Producto","Unidades","Ventas","Margen $","Margen %","% de las ventas","");const p1=A.length;
-  for(const [c,o] of ord(prodY,20)){r=row(c,o.u,o.v,o.m,o.v?o.m/o.v:0,sy?o.v/sy:0);pc(r,4);pc(r,5)}bar(p1,A.length-1,2,6);
   const pa={};for(const v of D.V)for(const x of v.items){const o=pa[x.c]||(pa[x.c]={v:0,y:{}});o.v+=x.q*x.pv;o.y[v.f.slice(0,4)]=(o.y[v.f.slice(0,4)]||0)+x.q*x.pv}
   title("VENTAS POR PRODUCTO Y AÑO");row("Producto",...yrs.map(Number),"Total");for(const [c,o] of ord(pa,20))row(c,...yrs.map(y=>o.y[y]||0),o.v);
-  // clientes
-  const cy={};for(const v of vy){const o=cy[v.cli]||(cy[v.cli]={v:0,n:0,u:""});o.v+=T(v);o.n++;if(v.f>o.u)o.u=v.f}
-  title(`MEJORES CLIENTES ${Y}`);row("Cliente","Ventas","N° compras","Compra promedio","Última compra","Tipo","Ciudad","Saldo hoy","");const c1=A.length;
-  const sal={};for(const o of deu)sal[o.id]=o.s;
-  for(const [id,o] of ord(cy,20)){const c=cli(id);row(c.n,o.v,o.n,Math.round(o.v/o.n),pd(o.u),c.tipo==="dist"?"Distribuidor":"Detal",c.mun||"",sal[id]||0)}bar(c1,A.length-1,1,8);
-  // por tipo, medio, ciudad
-  const grp=(f,vs)=>{const o={};for(const v of vs){const k=f(v);(o[k]=o[k]||{v:0,n:0}).v+=T(v);o[k].n++}return o};
-  const tipoY=grp(v=>cli(v.cli).tipo==="dist"?"Distribuidor":"Detal",vy),tipoA=grp(v=>cli(v.cli).tipo==="dist"?"Distribuidor":"Detal",D.V);
-  title("DETAL VS DISTRIBUIDOR");row("Tipo",`Ventas ${Y}`,`% ${Y}`,"Ventas todos los años","% total");for(const k of ["Detal","Distribuidor"]){r=row(k,tipoY[k]?.v||0,sy?(tipoY[k]?.v||0)/sy:0,tipoA[k]?.v||0,tv?(tipoA[k]?.v||0)/tv:0);pc(r,2);pc(r,4)}
-  const med={};for(const v of D.V)for(const p of v.pagos)if(p.f.startsWith(Y))(med[p.m]=med[p.m]||{v:0,n:0}).v+=p.v,med[p.m].n++;const tm=Object.values(med).reduce((a,o)=>a+o.v,0);
-  title(`CÓMO TE PAGARON EN ${Y}`);row("Medio","Valor","N° pagos","%","");const d1=A.length;for(const [k,o] of ord(med,10)){r=row(k,o.v,o.n,tm?o.v/tm:0);pc(r,3)}bar(d1,A.length-1,1,4);
-  const ciu=grp(v=>(cli(v.cli).mun||"").trim()||"Sin ciudad",vy);
-  title(`VENTAS POR CIUDAD ${Y}`);row("Ciudad","Ventas","N° ventas","%");for(const [k,o] of ord(ciu,12)){r=row(k,o.v,o.n,sy?o.v/sy:0);pc(r,3)}
-  // gastos
-  const gc={};for(const g of (D.G||[]))if(g.f.startsWith(Y))(gc[g.cat]=gc[g.cat]||{v:0}).v+=g.v;const tg=Object.values(gc).reduce((a,o)=>a+o.v,0);
-  title(`GASTOS POR CATEGORÍA ${Y}`);row("Categoría","Valor","% de los gastos","Fijo","");const g1=A.length;for(const [k,o] of ord(gc,20)){r=row(k,o.v,tg?o.v/tg:0,esFijo(k)?"Sí":"No");pc(r,2)}row("Total",tg);bar(g1,A.length-2,1,4);
   const pr=presDe(ymd(new Date()).slice(0,7))||(D.pres||[]).slice().sort((a,b)=>a.desde.localeCompare(b.desde))[0];
   if(pr){title(`PRESUPUESTO DE GASTOS FIJOS (desde ${nomMes(pr.desde)})`);row("Ítem","Categoría","Valor al mes");for(const it of pr.items)row(it.n,it.cat,+it.v);row("Total","",pr.items.reduce((a,i)=>a+(+i.v||0),0))}
-  return {A,pct,bars,tit,hdr};
+  return {A,pct,bars,tit,hdr,yrs};
 }
 function copia(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:"application/json"}));a.download=`Honey Miel copia ${hoy()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast("Copia descargada")}
-const APPVER=9;
+const APPVER=10,APPFECHA="24 dic 2026";// al subir la versión, cambiar también la fecha
 async function importar(f){
   let h;try{h=JSON.parse(await f.text())}catch{return $("ajImpMsg").innerHTML='<p class="due">Ese archivo no se pudo leer.</p>'}
   const partes=h?.app==="honey-miel-paquete"&&Array.isArray(h.partes)?h.partes:[h];
@@ -1195,6 +1235,10 @@ function importarObj(h){
       if(!p){p={id:uid(),c:String(x.c),pv:0,cv:0,st:0,min:5,tipo:x.tipo==="dist"?"dist":"detal",base:x.base&&byC[normC(x.base)]?byC[normC(x.base)].id:""};D.P.push(p);byC[normC(p.c)]=p;npn++}else np++;
       if(+x.pv)p.pv=+x.pv;if(+x.cv)p.cv=+x.cv;if(x.d)p.d=String(x.d);if(Object.keys(cost).length)p.cost=cost}}
   if(h.pres&&/^\d{4}-\d{2}$/.test(String(h.pres.desde))&&Array.isArray(h.pres.items)){D.pres=(D.pres||[]).filter(p=>p.desde!==h.pres.desde);D.pres.push({desde:String(h.pres.desde),items:h.pres.items.map(i=>({n:String(i.n),cat:String(i.cat||i.n),v:+i.v||0}))});npr=1}
+  // Agregar un ítem al presupuesto fijo desde un mes: entra en todos los presupuestos desde ese mes; si ninguno cubre ese mes, se crea uno
+  if(h.presAdd&&/^\d{4}-\d{2}$/.test(String(h.presAdd.desde))&&h.presAdd.item){const d=String(h.presAdd.desde),it={n:String(h.presAdd.item.n),cat:String(h.presAdd.item.cat||h.presAdd.item.n),v:+h.presAdd.item.v||0};D.pres=D.pres||[];
+    if(!D.pres.some(p=>p.desde===d)){const base=presDe(d);D.pres.push({desde:d,items:base?base.items.map(x=>({...x})):[]})}
+    for(const p of D.pres)if(p.desde>=d){p.items=p.items.filter(x=>x.n!==it.n);p.items.push({...it})}npr=1}
   let ng=0;if(Array.isArray(h.G)){D.G=D.G||[];for(const g of h.G){const v=+g.v||0;if(!(v>0)||!/^\d{4}-\d{2}-\d{2}$/.test(String(g.f)))continue;D.G.push({id:uid(),f:String(g.f),cat:String(g.cat||"Otros"),v,m:String(g.m||""),nota:String(g.nota||""),h:1});ng++}}
   D.imp.push(h.id);return{nv,nc,nu,ng,nq:nq+nr,np,npn,nun,nde,nbo,npr,arr:!!h.arreglo};
 }
@@ -1207,7 +1251,7 @@ async function ajustes(){
   <div style="display:flex;gap:8px;align-items:center"><button class="btn g s" type="button" id="ajZm" aria-label="Letra más pequeña">A−</button><b id="ajZv" style="min-width:60px;text-align:center"></b><button class="btn g s" type="button" id="ajZp" aria-label="Letra más grande">A+</button><button class="btn g s" type="button" id="ajZr">Normal</button></div>
   <h3 style="margin-top:20px">Clave de 6 dígitos</h3>
   <div class="f2"><div>${pinHtml("ajP1","Nueva clave")}</div><div>${pinHtml("ajP2","Repítela")}</div></div><button class="btn g s" type="button" id="ajPin" style="margin-top:8px">Cambiar clave</button>
-  <h3 style="margin-top:20px">Importar historial</h3><p class="mute">Carga un archivo de ventas anteriores (por ejemplo HMAPP-historial-2020-2026.json). No cambia tu stock.</p><input type="file" id="ajImp" accept=".json,application/json"><div id="ajImpMsg"></div><p class="mute" style="margin-top:14px;font-size:13px">Versión de la app: ${APPVER} (22 dic 2026)</p>
+  <h3 style="margin-top:20px">Importar historial</h3><p class="mute">Carga un archivo de ventas anteriores (por ejemplo HMAPP-historial-2020-2026.json). No cambia tu stock.</p><input type="file" id="ajImp" accept=".json,application/json"><div id="ajImpMsg"></div><p class="mute" style="margin-top:14px;font-size:13px">Versión de la app: ${APPVER} (${APPFECHA})</p>
   <h3 style="margin-top:20px">Copia de seguridad</h3><button class="btn g s" type="button" id="ajBak">Descargar copia de mis datos</button>
   <div class="acts"><button class="btn g" type="button" data-close>Cerrar</button></div>`,()=>{
     $("ajBak").addEventListener("click",copia);
