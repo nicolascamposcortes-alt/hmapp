@@ -167,11 +167,12 @@ dialog::backdrop{background:#0008}
 </div>
 <div class="grid">
 <div class="box meta" id="metaBox"></div>
-<div class="box wide"><div class="bar" style="margin:0 0 6px"><h3 style="flex:1" id="pylT">Utilidad mes a mes</h3><button class="btn g s" type="button" id="pylPres">Presupuesto fijo</button><button class="btn g s" type="button" id="pylEd">Qué gastos son fijos</button></div><div class="pyl" id="pyl"></div><p class="mute" style="font-size:12.5px;margin-top:8px">Utilidad = ventas − costo de los productos − gastos fijos − otros gastos. Si tienes presupuesto fijo, cada ítem cuenta lo presupuestado o lo que registraste, lo que sea mayor, sin sumarlo dos veces. Es de todo el negocio: no cambia con los filtros de producto, cliente, ciudad o pago.</p></div>
+<div class="box wide"><div class="bar" style="margin:0 0 6px"><h3 style="flex:1">Últimas 10 ventas</h3><button class="btn g s" type="button" data-go="ventas">Ver todas</button></div><div id="lastList"></div></div>
 <div class="box"><div class="bar" style="margin:0 0 6px"><h3 style="flex:1">Clientes pendientes de pago</h3><span class="mute" id="dueTot"></span></div><div id="dueList"></div></div>
 <div class="box"><h3 style="margin-bottom:6px" id="hMes">Ventas por mes</h3><div class="cols" id="byMonth"></div></div>
 <div class="box"><h3 style="margin-bottom:6px">Lo más vendido <span class="per"></span> (unidades)</h3><div class="bars" id="topProd"></div></div>
-<div class="box"><h3 style="margin-bottom:6px">Stock para reponer</h3><div id="lowList"></div></div>
+<div class="box"><div class="bar" style="margin:0 0 6px"><h3 style="flex:1">Stock vigente</h3><span class="mute" id="stTot"></span></div><div id="lowList"></div></div>
+<div class="box"><div class="bar" style="margin:0 0 6px"><h3 style="flex:1">Clientes por recuperar</h3></div><p class="mute" style="font-size:13px;margin:0 0 6px">Te compraban seguido y llevan más de 60 días sin pedir. Un mensaje a tiempo puede traer una venta.</p><div id="recList"></div></div>
 <div class="box"><h3 style="margin-bottom:6px">Mejores clientes <span class="per"></span></h3><div class="bars" id="topCli"></div></div>
 <div class="box"><h3 style="margin-bottom:6px">Cómo te pagan <span class="per"></span></h3><div class="bars" id="byPay"></div></div>
 <div class="box"><h3 style="margin-bottom:6px">Ventas por año</h3><div class="bars" id="byYear"></div></div>
@@ -192,8 +193,8 @@ dialog::backdrop{background:#0008}
 <div id="vFeW" style="margin-top:12px"><label style="display:flex;gap:8px;align-items:center;font-weight:700"><input type="checkbox" id="vFe" style="width:auto"> Requiere factura electrónica</label>
 <div id="vFeD" class="box" style="margin-top:8px;background:#f3f7ff" hidden>
 <div class="f2"><div><label for="vRs">Nombre o razón social</label><input id="vRs"></div><div><label for="vCo">Contacto (opcional)</label><input id="vCo" placeholder="Persona que compra o refirió"></div></div>
-<div class="f2"><div><label for="vIdt">Tipo de documento</label><select id="vIdt"></select></div><div><label for="vNid">Número</label><input id="vNid" inputmode="numeric"></div><div><label for="vDv">DV</label><input id="vDv" inputmode="numeric" maxlength="1" placeholder="Solo NIT"></div></div>
-<div class="f2"><div><label for="vMail">Correo electrónico para la factura *</label><input id="vMail" type="email" inputmode="email" placeholder="cliente@correo.com"></div><div><label for="vFTel">Teléfono</label><input id="vFTel" type="tel"></div></div>
+<div class="f2"><div><label for="vIdt">Tipo de documento</label><select id="vIdt"></select></div><div><label for="vNid">Número (opcional)</label><input id="vNid" inputmode="numeric"></div><div><label for="vDv">DV</label><input id="vDv" inputmode="numeric" maxlength="1" placeholder="Solo NIT"></div></div>
+<div class="f2"><div><label for="vMail">Correo electrónico para la factura (opcional)</label><input id="vMail" type="email" inputmode="email" placeholder="cliente@correo.com"></div><div><label for="vFTel">Teléfono</label><input id="vFTel" type="tel"></div></div>
 <p class="mute" style="margin:8px 0 0">Se guardan en el cliente para la próxima vez. Al guardar la venta te muestro la imagen y el PDF para Alegra.</p>
 </div></div>
 <label>Productos</label>
@@ -242,7 +243,7 @@ dialog::backdrop{background:#0008}
 </section>
 
 <section id="gastos">
-<div class="bar"><h2>Gastos</h2><button class="btn g s" type="button" id="gPres">Presupuesto fijo</button><button class="btn h s" type="button" id="gNew">+ Nuevo gasto</button></div>
+<div class="bar"><h2>Gastos</h2><button class="btn g s" type="button" id="gFij">Qué gastos son fijos</button><button class="btn g s" type="button" id="gPres">Presupuesto fijo</button><button class="btn h s" type="button" id="gNew">+ Nuevo gasto</button></div>
 <div class="f2" style="margin-bottom:10px">
 <div><label for="gAno">Año</label><select id="gAno"></select></div>
 <div><label for="gMes">Mes</label><select id="gMes"></select></div>
@@ -519,7 +520,6 @@ function rInicio(){
     [cop(debe),`Por cobrar hoy, ${deu.length} clientes`,"due"]
   ].map(([b,t,c])=>`<div class="kpi ${c||""}"><b>${b}</b><span>${t}</span></div>`).join("");
   for(const e of document.querySelectorAll("#inicio .per"))e.textContent=anual?`en ${y}`:`en ${MESES[+m-1].toLowerCase()}`;
-  rPyl(y);
   if(filt){$("metaBox").innerHTML='<h3>Meta: no ir en pérdida</h3><p class="mute" style="margin-top:8px">Quita los filtros de producto, cliente, ciudad o pago para ver la meta, porque los gastos son de todo el negocio.</p><button class="btn g s" type="button" id="metaClr">Quitar filtros</button>';$("metaClr").addEventListener("click",limpiarInF)}else
   rMeta({anual,y,m,k,vt,mg,gm,actual,nomP});
   $("dueTot").textContent=cop(debe);
@@ -537,8 +537,17 @@ function rInicio(){
   $("byPay").innerHTML=vm.length?barras(top(pay),cop):vac;
   const yr={};for(const v of VF){const yy=v.f.slice(0,4);yr[yy]=(yr[yy]||0)+tot(v)}
   $("byYear").innerHTML=barras(Object.entries(yr).sort((a,b)=>a[0].localeCompare(b[0])),cop);
-  const low=D.P.filter(p=>holder(p)===p&&p.st<=p.min).sort((a,b)=>a.st-a.min-(b.st-b.min));
-  $("lowList").innerHTML=low.length?low.map(p=>`<div class="row"><div class="grow"><b>${esc(p.c)}</b><div class="mute">Mínimo ${p.min}${comparten(p).length?" · también "+esc(comparten(p).join(", ")):""}</div></div><span class="low">Quedan ${p.st}</span><button class="btn g s" data-in="${p.id}" type="button">Entrada</button></div>`).join(""):'<p class="empty">Todo el stock está por encima del mínimo.</p>';
+  const hs=D.P.filter(p=>holder(p)===p).sort((a,b)=>b.st-a.st);const uT=hs.reduce((a,p)=>a+Math.max(0,p.st),0),vT=hs.reduce((a,p)=>a+Math.max(0,p.st)*(p.cv||0),0);
+  $("stTot").textContent=`${uT.toLocaleString("es-CO")} unidades · ${cop(vT)} al costo`;
+  $("lowList").innerHTML=hs.length?hs.map(p=>{const bajo=p.st<=p.min;return `<div class="row"><div class="grow"><b>${esc(p.c)}</b><div class="mute">${esc(p.d||"")}${comparten(p).length?(p.d?" · ":"")+"también "+esc(comparten(p).join(", ")):""}${bajo?`${p.d||comparten(p).length?" · ":""}<span class="due">por debajo del mínimo (${p.min})</span>`:""}</div></div><b class="${bajo?"low":""}" style="min-width:64px;text-align:right">${p.st} und</b><button class="btn g s" data-in="${p.id}" type="button">Entrada</button></div>`}).join(""):'<p class="empty">No hay productos.</p>';
+  const T0=v=>v.items.reduce((a,x)=>a+x.q*x.pv,0);
+  // últimas 10 ventas
+  const ult=[...D.V].sort((a,b)=>b.f.localeCompare(a.f)||(b.h?0:1)-(a.h?0:1)).slice(0,10);
+  $("lastList").innerHTML=ult.length?ult.map(v=>`<div class="row" data-ver="${v.id}" style="cursor:pointer"><div class="grow"><b>${esc(cli(v.cli).n)}</b><div class="mute">${pd(v.f).toLocaleDateString("es-CO",{day:"numeric",month:"short",year:"numeric"})} · ${esc(Object.entries(v.items.reduce((o,x)=>(o[x.c]=(o[x.c]||0)+x.q,o),{})).map(([c,q])=>q+" "+c).join(", "))}</div></div><b>${cop(T0(v))}</b>${pill(v)}</div>`).join(""):'<p class="empty">Aún no hay ventas.</p>';
+  // clientes por recuperar
+  const pc2={};for(const v of D.V){const o=pc2[v.cli]||(pc2[v.cli]={n:0,t:0,u:""});o.n++;o.t+=T0(v);if(v.f>o.u)o.u=v.f}
+  const rec=Object.entries(pc2).filter(([,o])=>o.n>=3&&dias(o.u)>60&&dias(o.u)<=540).sort((a,b)=>b[1].t-a[1].t).slice(0,8);
+  $("recList").innerHTML=rec.length?rec.map(([id,o])=>{const c=cli(id);const tel=(c.tel||"").replace(/\D/g,"");return `<div class="row"><div class="grow"><b>${esc(c.n)}</b><div class="mute">${o.n} compras · ${cop(o.t)} en total · última hace ${dias(o.u)} días</div></div>${tel.length>=10?`<a class="btn g s" href="https://wa.me/${tel.length===10?"57"+tel:tel}" target="_blank" rel="noopener">WhatsApp</a>`:'<span class="mute" style="font-size:12px">sin teléfono</span>'}</div>`}).join(""):'<p class="empty">Ningún cliente frecuente lleva más de 60 días sin comprar. ¡Bien!</p>';
 }
 function pctMargen(k){// % de margen: el del periodo, o el de los últimos 3 meses con ventas
   const vs=D.V.filter(v=>v.f.slice(0,k.length)===k);let t=vs.reduce((a,v)=>a+tot(v),0),c=vs.reduce((a,v)=>a+costo(v),0);
@@ -632,8 +641,8 @@ function editPres(){
       D.pres=(D.pres||[]).filter(x=>x.desde!==d);D.pres.push({desde:d,items});save();$("dlg").close();rInicio();toast("Presupuesto guardado")});
   })};draw();
 }
-$("pylPres").addEventListener("click",editPres);$("gPres").addEventListener("click",editPres);
-$("pylEd").addEventListener("click",()=>{const f=D.fijos||FIJOS_DEF;
+$("gPres").addEventListener("click",editPres);
+$("gFij").addEventListener("click",()=>{const f=D.fijos||FIJOS_DEF;
   modal(`<h2>¿Qué gastos son fijos?</h2><p class="mute">Marca los que pagas todos los meses. Los demás salen como "otros gastos". Igual cuentan en la utilidad.</p><form id="fFij"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px;margin:12px 0">${CATS.map((c,i)=>`<label style="display:flex;gap:8px;align-items:center;font-weight:400;margin:0"><input type="checkbox" value="${esc(c)}" ${f.includes(c)?"checked":""} style="width:auto;min-height:0"> ${esc(c)}</label>`).join("")}</div><div class="bar"><button class="btn h" type="submit">Guardar</button><button class="btn g" type="button" id="fjX">Cancelar</button></div></form>`,()=>{
     $("fjX").addEventListener("click",()=>$("dlg").close());
     $("fFij").addEventListener("submit",e=>{e.preventDefault();D.fijos=[...$("fFij").querySelectorAll("input:checked")].map(i=>i.value);save();$("dlg").close();rInicio();toast("Guardado")})})});
@@ -715,12 +724,12 @@ $("fVenta").addEventListener("submit",e=>{
   const items=leerItems().filter(x=>x.q>0);if(!items.length)return toast("Agrega al menos un producto");
   const nom=$("vCli").value.trim();let c=D.C.find(c=>normN(c.n)===normN(nom));
   if(!nom)return toast("Escribe el cliente");
-  const fe=$("vFe").checked;if(fe&&!$("vNid").value.replace(/\D/g,""))return $("vNid").focus(),toast("Escribe la cédula o NIT para la factura");
-  if(fe&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($("vMail").value.trim()))return $("vMail").focus(),toast("Escribe el correo electrónico para la factura");
+  const fe=$("vFe").checked;
+  if(fe&&$("vMail").value.trim()&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($("vMail").value.trim()))return $("vMail").focus(),toast("Revisa el correo: parece incompleto. Si no lo tienes, déjalo vacío.");
   if(!c){c={id:uid(),n:nom,tel:$("vTel").value.trim(),dir:$("vDir").value.trim(),mun:$("vCiu").value.trim(),tipo:$("vTipo").value};D.C.push(c)}
   else if($("vCiu").value.trim()&&$("vCiu").value.trim()!==c.mun)c.mun=$("vCiu").value.trim();
   else if($("vDir").value.trim()&&$("vDir").value.trim()!==c.dir)c.dir=$("vDir").value.trim();
-  if(fe)Object.assign(c,{fe:1,rs:$("vRs").value.trim()||c.n,contacto:$("vCo").value.trim()||c.contacto||"",idt:$("vIdt").value,nid:$("vNid").value.replace(/\D/g,""),dv:$("vDv").value.replace(/\D/g,""),correo:$("vMail").value.trim(),tel:$("vFTel").value.trim()||c.tel||""});
+  if(fe)Object.assign(c,{fe:1,rs:$("vRs").value.trim()||c.n,contacto:$("vCo").value.trim()||c.contacto||"",idt:$("vIdt").value,nid:$("vNid").value.replace(/\D/g,"")||c.nid||"",dv:$("vDv").value.replace(/\D/g,"")||c.dv||"",correo:$("vMail").value.trim()||c.correo||"",tel:$("vFTel").value.trim()||c.tel||""});
   const t=items.reduce((a,x)=>a+x.q*x.pv,0);const f=$("vFecha").value||hoy();const m=$("vMedio").value;
   const old=editando&&D.V.find(v=>v.id===editando);
   if(old&&!old.h){for(const x of old.items)addSt(x.p,x.q)}
@@ -961,6 +970,7 @@ document.addEventListener("click",e=>{
   const p=e.target.closest("[data-pay]");if(p)return cobrar(p.dataset.pay);
   const i=e.target.closest("[data-in]");if(i)return entrada(i.dataset.in);
   const g=e.target.closest("[data-go]");if(g)return go(g.dataset.go);
+  const vv=e.target.closest("#lastList [data-ver]");if(vv)return verVenta(vv.dataset.ver);
 });
 /* ---------- gastos ---------- */
 const CATS=["Planilla","Aporte casa","Ahorro Honey Miel","Ahorro XTB","Pauta","Licencia Claude","Facturación electrónica","Mercadeo / Canva","Papelería","Salario","Gasolina","Fletes","Seguro de Vida","Spotify","Apple","Celular","Otros","Diezmo"];
@@ -1184,7 +1194,7 @@ const tit=new Set(),hdr=new Set();let nh=false;
   return {A,pct,bars,tit,hdr,yrs};
 }
 function copia(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:"application/json"}));a.download=`Honey Miel copia ${hoy()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast("Copia descargada")}
-const APPVER=10,APPFECHA="24 dic 2026";// al subir la versión, cambiar también la fecha
+const APPVER=11,APPFECHA="28 dic 2026";// al subir la versión, cambiar también la fecha
 async function importar(f){
   let h;try{h=JSON.parse(await f.text())}catch{return $("ajImpMsg").innerHTML='<p class="due">Ese archivo no se pudo leer.</p>'}
   const partes=h?.app==="honey-miel-paquete"&&Array.isArray(h.partes)?h.partes:[h];
