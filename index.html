@@ -36,7 +36,7 @@ header{background:var(--honey);color:var(--brown);padding-top:env(safe-area-inse
 .logo{width:52px;height:52px;flex:none;margin:-6px 0}
 .brand{font-family:Outfit;font-weight:800;font-size:20px;flex:1}
 .brand small{display:block;font:500 13px "DM Sans";opacity:.75}
-main{max-width:1180px;margin:auto;padding:0 18px}
+main{max-width:1180px;margin:auto;padding:0 18px 64px}
 section{display:none}section.on{display:block}
 .hero{background:var(--honey);color:var(--brown);margin:0 calc(50% - 50vw);padding:8px max(18px,calc(50vw - 572px)) 28px}
 .hero h1{font-size:clamp(22px,4.2vw,34px);line-height:1.15}
@@ -109,6 +109,8 @@ td{padding:10px 8px;border-top:1px solid var(--line);vertical-align:top}
 tbody tr{cursor:pointer}tbody tr:hover{background:var(--card)}
 td.n,th.n{text-align:right;white-space:nowrap}
 .low{color:var(--due);font-weight:700}
+.fab{position:fixed;right:12px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:40;border:0;border-radius:999px;background:var(--brown,#2a1a08);color:#fff;font-weight:700;padding:10px 14px;box-shadow:0 4px 14px #0003;font-size:14px}
+.fab[hidden]{display:none}
 nav{position:fixed;bottom:0;left:0;right:0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:5}
 nav button{flex:1;max-width:130px;background:none;border:0;padding:6px 2px;min-height:52px;font-size:12px;font-weight:700;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px}
 nav button svg{width:24px;height:24px}
@@ -274,6 +276,7 @@ dialog::backdrop{background:#0008}
 </main>
 
 <datalist id="dlCli"></datalist><datalist id="dlCiu"></datalist><datalist id="dlDomi"></datalist>
+<button type="button" id="bPed" class="fab" hidden aria-label="Pedir un cambio en la app" title="Pedir un cambio">💬 Pedir cambio</button>
 <dialog id="dlg"><div class="dlg" id="dlgIn"></div></dialog>
 <div class="toast" id="toast" role="status"></div>
 <div id="printArea"></div>
@@ -1212,9 +1215,35 @@ function rCajaIni(){const el=$("cajaIni");if(!el)return;const K=saldosCaja();
   $("cajaTot").textContent=cop(K.disp);
   el.innerHTML=barras(ctas().filter(c=>c.t!=="tc").map(c=>[c.n,K.S[c.n]]),cop)+(K.deuda?`<p style="margin:8px 0 0">Tarjeta de crédito: <b style="color:#c2410c">${cop(K.deuda)}</b> de deuda</p>`:"")+`<button class="btn g s" type="button" id="ciGo" style="margin-top:8px">Ver caja</button>`;
   $("ciGo").addEventListener("click",()=>{gSub="c";go("gastos")})}
+
+/* ---------- pedir un cambio (v16) ---------- */
+const PED_LINK_DEF="https://claude.ai/code/project/chan_01SgQp5VSJAEvfvNc3toyW5V";
+const PANT={inicio:"Inicio",ventas:"Ventas",vender:"Vender",clientes:"Clientes",productos:"Stock",gastos:"Gastos"};
+function pantalla(){let p=PANT[view]||view;if(view==="gastos")p+=" > "+({g:"Gastos",c:"Caja",i:"Materia prima"}[gSub]||"");if($("dlg").open){const h=$("dlgIn").querySelector("h2");if(h&&!h.closest("#pedF"))p+=" (ventana: "+h.textContent.trim().slice(0,60)+")"}return p}
+const equipo=()=>/iPhone|iPad|iPod/i.test(navigator.userAgent)?"iPhone":/Android/i.test(navigator.userAgent)?"Android":"PC";
+async function copiar(t){try{await navigator.clipboard.writeText(t);return true}catch{try{const a=document.createElement("textarea");a.value=t;a.setAttribute("readonly","");a.style.position="fixed";a.style.opacity="0";document.body.append(a);a.select();a.setSelectionRange(0,t.length);const ok=document.execCommand("copy");a.remove();return ok}catch{return false}}}
+function pedirCambio(){if(!D)return;const pant=pantalla(),eq=equipo();const link=D.pedLink||PED_LINK_DEF;
+  const P=(D.pedidos||[]).slice().reverse();
+  modal(`<div id="pedF"><h2>Pedir un cambio</h2><p class="mute">Escribe qué encontraste o qué quieres cambiar. Al tocar el botón, la app copia el mensaje y abre el chat de Claude: ahí solo lo pegas y lo envías.</p>
+  <label for="pdT">¿Qué quieres cambiar?</label><textarea id="pdT" rows="5" style="width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line)" placeholder="Ej: en Vender quiero que el domicilio se sume solo al total"></textarea>
+  <p class="mute" style="font-size:13px">Se agrega solo: pantalla <b>${esc(pant)}</b> · versión ${APPVER} · ${eq}. No se agregan datos de tus clientes; si quieres dar un ejemplo, escríbelo tú.</p>
+  <div class="acts"><button class="btn g" type="button" data-close>Cancelar</button><a class="btn h" id="pdGo" href="${esc(link)}" target="_blank" rel="noopener">Copiar y abrir el chat</a></div>
+  <div id="pdMan" hidden><p class="mute">No pude copiarlo solo. Mantén presionado el texto, cópialo y pégalo en el chat:</p><textarea id="pdTx" rows="6" readonly style="width:100%;font:inherit"></textarea></div>
+  ${P.length?`<h3 style="margin-top:18px">Lo que has pedido</h3><div id="pdList">${P.map(x=>`<div class="row" data-pd="${x.id}"><div class="grow"><b style="${x.ok?"text-decoration:line-through;opacity:.6":""}">${esc(x.t)}</b><div class="mute" style="font-size:12.5px">${fCorta(x.f)} ${x.f.slice(0,4)} · ${esc(x.p)} · v${x.v}${x.ok?" · hecho":""}</div></div><button class="btn g s" type="button" data-pdok>${x.ok?"Pendiente":"Hecho"}</button><button class="btn del s" type="button" data-pdx>×</button></div>`).join("")}</div>`:""}
+  <details style="margin-top:14px"><summary class="mute" style="font-size:13px">Enlace del chat</summary><input id="pdL" value="${esc(link)}" style="margin-top:6px"><button class="btn g s" type="button" id="pdLs" style="margin-top:6px">Guardar enlace</button></details></div>`,()=>{
+    $("pdT").focus();
+    $("pdGo").addEventListener("click",e=>{const t=$("pdT").value.trim();if(!t){e.preventDefault();return toast("Escribe qué quieres cambiar")}
+      const msg=`Cambio para la app Honey Miel:\n${t}\n\n(Pantalla: ${pant} · Versión ${APPVER} (${APPFECHA}) · ${eq})`;
+      (D.pedidos||(D.pedidos=[])).push({id:uid(),f:hoy(),t,p:pant,v:APPVER});save();
+      copiar(msg).then(ok=>{if(ok)toast("Mensaje copiado: pégalo en el chat");else{$("pdMan").hidden=false;$("pdTx").value=msg;$("pdTx").select()}});
+      $("pdT").value="";});
+    $("pdList")?.addEventListener("click",e=>{const r=e.target.closest("[data-pd]");if(!r)return;const x=D.pedidos.find(p=>p.id===r.dataset.pd);if(!x)return;if(e.target.closest("[data-pdx]"))D.pedidos=D.pedidos.filter(p=>p!==x);else if(e.target.closest("[data-pdok]"))x.ok=!x.ok;else return;save();pedirCambio()});
+    $("pdLs").addEventListener("click",()=>{const v=$("pdL").value.trim();if(!/^https:\/\//.test(v))return toast("El enlace debe empezar con https://");D.pedLink=v===PED_LINK_DEF?undefined:v;save();toast("Enlace guardado");pedirCambio()});
+  })}
+$("bPed").addEventListener("click",pedirCambio);
 let view="inicio";
 function render(){
-  if(!D)return;syncCats();nuTransf(D);
+  if(!D)return;syncCats();nuTransf(D);$("bPed").hidden=false;
   $("dlCiu").innerHTML=[...new Set(D.C.map(c=>c.mun).filter(Boolean))].sort().map(m=>`<option value="${esc(m)}">`).join("");
   $("dlCli").innerHTML=D.C.map(c=>`<option value="${esc(c.n)}">`).join("");
   $("dlDomi").innerHTML=[...new Set(D.V.map(v=>v.domi).filter(Boolean))].map(d=>`<option value="${esc(d)}">`).join("");
@@ -1396,7 +1425,7 @@ const tit=new Set(),hdr=new Set();let nh=false;
   return {A,pct,bars,tit,hdr,yrs};
 }
 function copia(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:"application/json"}));a.download=`Honey Miel copia ${hoy()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast("Copia descargada")}
-const APPVER=15,APPFECHA="30 dic 2026";// al subir la versión, cambiar también la fecha
+const APPVER=16,APPFECHA="30 dic 2026";// al subir la versión, cambiar también la fecha
 async function importar(f){
   let h;try{h=JSON.parse(await f.text())}catch{return $("ajImpMsg").innerHTML='<p class="due">Ese archivo no se pudo leer.</p>'}
   const partes=h?.app==="honey-miel-paquete"&&Array.isArray(h.partes)?h.partes:[h];
