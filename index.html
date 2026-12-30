@@ -303,7 +303,9 @@ const dias=s=>Math.round((pd(hoy())-pd(s))/864e5);
 const uid=()=>Math.random().toString(36).slice(2,9);
 const zoomAct=()=>{const z=+ls.get("hm_zoom");return z>=.6&&z<=1.6?z:1};
 function ponerZoom(z){z=Math.round(Math.min(1.5,Math.max(.7,z))*10)/10;ls.set("hm_zoom",z);document.documentElement.style.zoom=z===1?"":String(z)}
-const MEDIOS=["Nequi","Davi-Plata","Efectivo","Nu","Transferencia"];
+const MEDIOS=["Nequi","Davi-Plata","Efectivo","Nu"];
+const esTrf=m=>typeof m==="string"&&/^\s*transferencia\s*$/i.test(m);
+function nuTransf(d){if(!d)return 0;let n=0;for(const v of d.V||[])for(const p of v.pagos||[])if(esTrf(p.m)){p.m="Nu";n++}for(const g of d.G||[])if(esTrf(g.m)){g.m="Nu";n++}return n}
 
 /* ---------- datos iniciales (precios y costos de la hoja Listas) ---------- */
 function inicial(){
@@ -347,7 +349,7 @@ async function leer(it){
   const url=m["@microsoft.graph.downloadUrl"];
   const r=url?await fetch(url,{cache:"no-store"}):await fetch(`${GRAPH}${base(it)}/content`,{headers:{Authorization:"Bearer "+await token()},cache:"no-store"});
   if(!r.ok)throw new Error("No se pudo descargar el archivo ("+r.status+")");
-  const d=JSON.parse(await r.text()||"null");if(!valido(d))throw new Error("El archivo HMAPP-datos.json no tiene el formato esperado.");
+  const d=JSON.parse(await r.text()||"null");if(!valido(d))throw new Error("El archivo HMAPP-datos.json no tiene el formato esperado.");nuTransf(d);
   return {d,etag:m.eTag};
 }
 function valido(d){return d&&Array.isArray(d.P)&&Array.isArray(d.C)&&Array.isArray(d.V)}
@@ -1055,7 +1057,7 @@ const CATS_DEF=[...MP_CATS,"Planilla","Aporte casa","Ahorro Honey Miel","Ahorro 
 const CATS=[...CATS_DEF];
 const syncCats=()=>{if(D&&Array.isArray(D.cats)&&D.cats.length)CATS.splice(0,CATS.length,...D.cats);else CATS.splice(0,CATS.length,...CATS_DEF)};
 const catsCon=extra=>[...new Set([...CATS,...extra.filter(Boolean)])];
-const GMED=["Efectivo","Nequi","Davi-Plata","Transferencia","Tarjeta"];
+const GMED=["Efectivo","Nequi","Davi-Plata","Nu","Tarjeta"];
 const CTAS_DEF=[{n:"Efectivo",t:"caja"},{n:"Nequi",t:"caja"},{n:"Davi-Plata",t:"caja"},{n:"Nu",t:"caja"},{n:"Tarjeta DAVIbank",t:"tc"}];
 const ctas=()=>D.cuentas||CTAS_DEF;
 const medGasto=()=>[...new Set([...ctas().map(c=>c.n),...GMED])];
@@ -1135,7 +1137,7 @@ function rCaja(){const el=$("cjBody"),K=saldosCaja();
   const C=cajaCfg();
   el.innerHTML=`<div class="gk" style="margin-bottom:12px"><div><b>${cop(K.disp)}</b><span>Disponible en cuentas</span></div><div><b class="${K.deuda>0?"neg":""}" style="color:${K.deuda>0?"#c2410c":"inherit"}">${cop(K.deuda)}</b><span>Deuda tarjeta de crédito</span></div><div><b>${cop(K.disp-K.deuda)}</b><span>Disponible menos deuda de tarjeta</span></div></div>
   <div class="box" style="margin-bottom:12px"><h3 style="margin-bottom:6px">Saldo por cuenta</h3><table class="cjt"><tbody>${ctas().map(c=>`<tr><td><b>${esc(c.n)}</b> <span class="mute">${c.t==="tc"?"tarjeta de crédito (deuda)":""}</span></td><td class="n ${K.S[c.n]<0?"neg":""}"><b>${c.t==="tc"?cop(-K.S[c.n]):cop(K.S[c.n])}</b></td></tr>`).join("")}</tbody></table>
-  <p class="mute" style="font-size:13px;margin:8px 0 0">Saldos desde el ${fCorta(C.desde)} ${C.desde.slice(0,4)}. Los pagos marcados "Transferencia" se cuentan en ${esc(C.trans||"Nu")}. Lo que compras con la tarjeta es gasto ese día y sube la deuda; cuando pagas la tarjeta usa "Traslado / pagar tarjeta" y no se cuenta como gasto otra vez.</p>
+  <p class="mute" style="font-size:13px;margin:8px 0 0">Saldos desde el ${fCorta(C.desde)} ${C.desde.slice(0,4)}. Lo que compras con la tarjeta es gasto ese día y sube la deuda; cuando pagas la tarjeta usa "Traslado / pagar tarjeta" y no se cuenta como gasto otra vez.</p>
   ${K.sinN?`<p class="due" style="padding:8px 12px;border-radius:10px;margin-top:8px">${K.sinN} movimientos (${cop(K.sin)}) tienen un medio que no es ninguna cuenta. Edítalos o crea la cuenta en "Cuentas y saldos iniciales".</p>`:""}</div>
   <div class="box"><h3 style="margin-bottom:6px">Últimos movimientos</h3><table class="stack"><thead><tr><th>Fecha</th><th>Cuenta</th><th>Detalle</th><th class="n">Valor</th><th></th></tr></thead><tbody id="cjMov">${K.L.slice(0,60).map(x=>`<tr><td>${fCorta(x.f)} ${x.f.slice(0,4)}</td><td>${esc(x.c||"¿"+(x.m||"sin medio")+"?")}</td><td>${esc(x.t)}</td><td class="n" style="color:${x.v<0?"#c2410c":"#3f7d20"}"><b>${x.v<0?"−":"+"}${cop(Math.abs(x.v))}</b></td><td class="n">${x.id?`<button class="btn del s" type="button" data-delm="${x.id}">Quitar</button>`:""}</td></tr>`).join("")||'<tr><td colspan="5" class="empty">Sin movimientos todavía.</td></tr>'}</tbody></table></div>`;
 }
@@ -1145,7 +1147,7 @@ function cfgCaja(){const C=cajaCfg(),cs=ctas().map(c=>({...c}));
   const fila=(c,i)=>`<div class="f2 cjr" data-i="${i}"><div><label>Cuenta</label><input class="cjN" value="${esc(c.n)}"></div><div><label>Tipo</label><select class="cjT"><option value="caja">Cuenta (dinero disponible)</option><option value="tc" ${c.t==="tc"?"selected":""}>Tarjeta de crédito (deuda)</option></select></div><div><label class="cjL">${c.t==="tc"?"Deuda en esa fecha":"Saldo en esa fecha"}</label><input class="cjV money" inputmode="numeric" value="${C.ini&&C.ini[c.n]?miles(Math.abs(C.ini[c.n])):""}" placeholder="0"></div></div>`;
   modal(`<h2>Cuentas y saldos iniciales</h2><label for="cjD">Fecha de los saldos</label><input id="cjD" type="date" value="${C.desde||(hoy()<"2027-01-01"?"2027-01-01":hoy())}">
   <div id="cjRows">${cs.map(fila).join("")}</div><button class="btn g s" type="button" id="cjAdd" style="margin-top:8px">+ Otra cuenta</button>
-  <label for="cjTrf" style="margin-top:14px">Los pagos marcados "Transferencia" entraron a</label><select id="cjTrf">${cs.filter(c=>c.t!=="tc").map(c=>`<option ${c.n===(C.trans||"Nu")?"selected":""}>${esc(c.n)}</option>`).join("")}</select>
+  <label for="cjTrf" style="margin-top:14px;display:none">Cuenta de transferencias</label><select id="cjTrf" hidden>${cs.filter(c=>c.t!=="tc").map(c=>`<option ${c.n===(C.trans||"Nu")?"selected":""}>${esc(c.n)}</option>`).join("")}</select>
   <p class="mute" style="font-size:13px">Para dejar de usar una cuenta, borra su nombre.</p>
   <div class="acts"><button class="btn g" type="button" data-close>Cancelar</button><button class="btn h" type="button" id="cjOk">Guardar</button></div>`,()=>{
     $("cjAdd").addEventListener("click",()=>$("cjRows").insertAdjacentHTML("beforeend",fila({n:"",t:"caja"},$("cjRows").children.length)));
@@ -1212,7 +1214,7 @@ function rCajaIni(){const el=$("cajaIni");if(!el)return;const K=saldosCaja();
   $("ciGo").addEventListener("click",()=>{gSub="c";go("gastos")})}
 let view="inicio";
 function render(){
-  if(!D)return;syncCats();
+  if(!D)return;syncCats();nuTransf(D);
   $("dlCiu").innerHTML=[...new Set(D.C.map(c=>c.mun).filter(Boolean))].sort().map(m=>`<option value="${esc(m)}">`).join("");
   $("dlCli").innerHTML=D.C.map(c=>`<option value="${esc(c.n)}">`).join("");
   $("dlDomi").innerHTML=[...new Set(D.V.map(v=>v.domi).filter(Boolean))].map(d=>`<option value="${esc(d)}">`).join("");
@@ -1394,7 +1396,7 @@ const tit=new Set(),hdr=new Set();let nh=false;
   return {A,pct,bars,tit,hdr,yrs};
 }
 function copia(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:"application/json"}));a.download=`Honey Miel copia ${hoy()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast("Copia descargada")}
-const APPVER=14,APPFECHA="30 dic 2026";// al subir la versión, cambiar también la fecha
+const APPVER=15,APPFECHA="30 dic 2026";// al subir la versión, cambiar también la fecha
 async function importar(f){
   let h;try{h=JSON.parse(await f.text())}catch{return $("ajImpMsg").innerHTML='<p class="due">Ese archivo no se pudo leer.</p>'}
   const partes=h?.app==="honey-miel-paquete"&&Array.isArray(h.partes)?h.partes:[h];
