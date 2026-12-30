@@ -1218,10 +1218,10 @@ function rCajaIni(){const el=$("cajaIni");if(!el)return;const K=saldosCaja();
 /* ---------- pedir un cambio (v16) ---------- */
 const PED_LINK_DEF="https://claude.ai/code/project/chan_01SgQp5VSJAEvfvNc3toyW5V";
 const PANT={inicio:"Inicio",ventas:"Ventas",vender:"Vender",clientes:"Clientes",productos:"Stock",gastos:"Gastos"};
-function pantalla(){let p=PANT[view]||view;if(view==="gastos")p+=" > "+({g:"Gastos",c:"Caja",i:"Materia prima"}[gSub]||"");if($("dlg").open){const h=$("dlgIn").querySelector("h2");if(h&&!h.closest("#pedF"))p+=" (ventana: "+h.textContent.trim().slice(0,60)+")"}return p}
+function pantActual(){let p=PANT[view]||view;if(view==="gastos")p+=" > "+({g:"Gastos",c:"Caja",i:"Materia prima"}[gSub]||"");if($("dlg").open){const h=$("dlgIn").querySelector("h2");if(h&&!h.closest("#pedF"))p+=" (ventana: "+h.textContent.trim().slice(0,60)+")"}return p}
 const equipo=()=>/iPhone|iPad|iPod/i.test(navigator.userAgent)?"iPhone":/Android/i.test(navigator.userAgent)?"Android":"PC";
 async function copiar(t){try{await navigator.clipboard.writeText(t);return true}catch{try{const a=document.createElement("textarea");a.value=t;a.setAttribute("readonly","");a.style.position="fixed";a.style.opacity="0";document.body.append(a);a.select();a.setSelectionRange(0,t.length);const ok=document.execCommand("copy");a.remove();return ok}catch{return false}}}
-function pedirCambio(){if(!D)return;const pant=pantalla(),eq=equipo();const link=D.pedLink||PED_LINK_DEF;
+function pedirCambio(){if(!D)return;const pant=pantActual(),eq=equipo();const link=D.pedLink||PED_LINK_DEF;
   const P=(D.pedidos||[]).slice().reverse();
   modal(`<div id="pedF"><h2>Pedir un cambio</h2><p class="mute">Escribe qué encontraste o qué quieres cambiar. Al tocar el botón, la app copia el mensaje y abre el chat de Claude: ahí solo lo pegas y lo envías.</p>
   <label for="pdT">¿Qué quieres cambiar?</label><textarea id="pdT" rows="5" style="width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line)" placeholder="Ej: en Vender quiero que el domicilio se sume solo al total"></textarea>
