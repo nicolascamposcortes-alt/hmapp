@@ -250,7 +250,7 @@ dialog::backdrop{background:#0008}
 <section id="gastos">
 <div class="seg" id="gSeg" style="margin-bottom:14px"><button type="button" data-s="g" aria-pressed="true">Gastos</button><button type="button" data-s="c" aria-pressed="false">Caja</button><button type="button" data-s="i" aria-pressed="false">Materia prima</button></div>
 <div id="gSubG">
-<div class="bar"><h2>Gastos</h2><button class="btn g s" type="button" id="gFij">Grupo de cada gasto</button><button class="btn g s" type="button" id="gPres">Presupuesto fijo</button><button class="btn h s" type="button" id="gNew">+ Nuevo gasto</button></div>
+<div class="bar"><h2>Gastos</h2><button class="btn g s" type="button" id="gFij">Categorías de gasto</button><button class="btn g s" type="button" id="gPres">Presupuesto fijo</button><button class="btn h s" type="button" id="gNew">+ Nuevo gasto</button></div>
 <div class="f2" style="margin-bottom:10px">
 <div><label for="gAno">Año</label><select id="gAno"></select></div>
 <div><label for="gMes">Mes</label><select id="gMes"></select></div>
@@ -667,10 +667,23 @@ function editPres(){
   })};draw();
 }
 $("gPres").addEventListener("click",editPres);$("fielEd").addEventListener("click",editFiel);
-$("gFij").addEventListener("click",()=>{
-  modal(`<h2>Grupo de cada gasto</h2><p class="mute"><b>Operativos</b>: materia prima e insumos (ya están en el costo de los productos, no restan otra vez). <b>Fijos</b> y <b>Variables</b>: restan de la utilidad real del negocio. <b>Personales</b>: plata que sacas del negocio; se restan después.</p><form id="fFij"><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px;margin:12px 0">${CATS.map(c=>`<label style="display:flex;gap:8px;align-items:center;justify-content:space-between;font-weight:400;margin:0"><span>${esc(c)}</span><select data-c="${esc(c)}" style="width:auto">${GRUPOS.map(g=>`<option ${g===grupo(c)?"selected":""}>${g}</option>`).join("")}</select></label>`).join("")}</div><div class="bar"><button class="btn h" type="submit">Guardar</button><button class="btn g" type="button" id="fjX">Cancelar</button></div></form>`,()=>{
-    $("fjX").addEventListener("click",()=>$("dlg").close());
-    $("fFij").addEventListener("submit",e=>{e.preventDefault();const m={};for(const x of $("fFij").querySelectorAll("select[data-c]"))m[x.dataset.c]=x.value;D.grupos=m;D.fijos=CATS.filter(c=>m[c]==="Fijo");save();$("dlg").close();toast("Guardado")})})});
+$("gFij").addEventListener("click",editCats);
+function editCats(){syncCats();
+  const fila=c=>`<div class="ctr" data-o="${esc(c)}" style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input class="ctN" aria-label="Nombre" value="${esc(c)}" style="flex:2"><select class="ctG" aria-label="Grupo" style="flex:1;width:auto">${GRUPOS.map(g=>`<option ${g===grupo(c)?"selected":""}>${g}</option>`).join("")}</select><button class="btn del s" type="button" data-ctx>Eliminar</button></div>`;
+  modal(`<h2>Categorías de gasto</h2><p class="mute">Agrega, cambia el nombre o elimina categorías, y escoge su grupo. <b>Operativos</b>: materia prima e insumos (ya están en el costo, no restan otra vez). <b>Fijos</b> y <b>Variables</b>: restan de la utilidad real. <b>Personales</b>: retiros, se restan después.</p>
+  <p class="mute" style="font-size:13px">Si eliminas una categoría, los gastos que ya registraste con ella se quedan como están (no cambian los meses pasados); solo deja de salir para gastos nuevos.</p>
+  <div id="ctRows">${CATS.map(fila).join("")}</div><button class="btn g s" type="button" id="ctAdd">+ Nueva categoría</button><p class="mute" id="ctMsg" style="font-size:13px"></p>
+  <div class="acts"><button class="btn g" type="button" data-close>Cancelar</button><button class="btn h" type="button" id="ctOk">Guardar</button></div>`,()=>{
+    const quitadas=new Set();
+    $("ctAdd").addEventListener("click",()=>{$("ctRows").insertAdjacentHTML("beforeend",`<div class="ctr" data-o="" style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><input class="ctN" aria-label="Nombre" placeholder="Nombre de la categoría" style="flex:2"><select class="ctG" aria-label="Grupo" style="flex:1;width:auto">${GRUPOS.map(g=>`<option ${g==="Variable"?"selected":""}>${g}</option>`).join("")}</select><button class="btn del s" type="button" data-ctx>Eliminar</button></div>`);$("ctRows").lastElementChild.querySelector(".ctN").focus()});
+    $("ctRows").addEventListener("click",e=>{const b=e.target.closest("[data-ctx]");if(!b)return;const r=b.closest(".ctr"),o=r.dataset.o;if(o){quitadas.add(o);const n=(D.G||[]).filter(g=>g.cat===o).length,enP=(D.pres||[]).some(p=>p.items.some(i=>i.cat===o));$("ctMsg").innerHTML=`Quitaste <b>${esc(o)}</b>.${n?` Sus ${n} gastos ya registrados se conservan.`:""}${enP?` También estaba en el presupuesto fijo: al guardar la quito del presupuesto para que no siga sumando.`:""}`}r.remove()});
+    $("ctOk").addEventListener("click",()=>{const rows=[...$("ctRows").children].map(r=>({o:r.dataset.o,n:r.querySelector(".ctN").value.trim(),g:r.querySelector(".ctG").value})).filter(r=>r.n);
+      const names=rows.map(r=>r.n);if(new Set(names.map(normN)).size!==names.length)return toast("Hay dos categorías con el mismo nombre");if(!names.length)return toast("Deja al menos una categoría");
+      const gr={...(D.grupos||{})};
+      for(const r of rows){if(r.o&&r.o!==r.n){for(const g of (D.G||[]))if(g.cat===r.o)g.cat=r.n;for(const p of (D.pres||[]))for(const it of p.items)if(it.cat===r.o)it.cat=r.n;delete gr[r.o]}gr[r.n]=r.g}
+      for(const o of quitadas)if(!names.includes(o)){for(const p of (D.pres||[]))p.items=p.items.filter(it=>it.cat!==o)}
+      D.cats=names;D.grupos=gr;D.fijos=names.filter(c=>gr[c]==="Fijo");syncCats();save();cerrar();toast("Categorías guardadas")});
+  })}
 
 
 /* ---------- vender ---------- */
@@ -1038,7 +1051,10 @@ document.addEventListener("click",e=>{
 });
 /* ---------- gastos ---------- */
 const MP_CATS=["Miel (materia prima)","Propóleo (materia prima)","Polen (materia prima)","Envases","Etiquetas","Bolsas y empaques","Flete de compras","Otros insumos"];
-const CATS=[...MP_CATS,"Planilla","Aporte casa","Ahorro Honey Miel","Ahorro XTB","Pauta","Licencia Claude","Facturación electrónica","Mercadeo / Canva","Papelería","Salario","Gasolina","Fletes","Seguro de Vida","Spotify","Apple","Celular","Otros","Diezmo"];
+const CATS_DEF=[...MP_CATS,"Planilla","Aporte casa","Ahorro Honey Miel","Ahorro XTB","Pauta","Licencia Claude","Facturación electrónica","Mercadeo / Canva","Papelería","Salario","Gasolina","Fletes","Seguro de Vida","Spotify","Apple","Celular","Otros","Diezmo"];
+const CATS=[...CATS_DEF];
+const syncCats=()=>{if(D&&Array.isArray(D.cats)&&D.cats.length)CATS.splice(0,CATS.length,...D.cats);else CATS.splice(0,CATS.length,...CATS_DEF)};
+const catsCon=extra=>[...new Set([...CATS,...extra.filter(Boolean)])];
 const GMED=["Efectivo","Nequi","Davi-Plata","Transferencia","Tarjeta"];
 const CTAS_DEF=[{n:"Efectivo",t:"caja"},{n:"Nequi",t:"caja"},{n:"Davi-Plata",t:"caja"},{n:"Nu",t:"caja"},{n:"Tarjeta DAVIbank",t:"tc"}];
 const ctas=()=>D.cuentas||CTAS_DEF;
@@ -1050,7 +1066,7 @@ function rGastos(){
   const ks=[...new Set([...(y===hoy().slice(0,4)?[mesDe(hoy())]:[]),...G.filter(g=>!y||g.f.startsWith(y)).map(g=>mesDe(g.f))])].sort().reverse();const cur=$("gMes").value;
   $("gMes").innerHTML='<option value="">'+(y?"Todo "+y:"Todos los meses")+'</option>'+ks.map(k=>`<option value="${k}">${nomMes(k)}</option>`).join("");
   $("gMes").value=first?mesDe(hoy()):(ks.includes(cur)?cur:"");$("gMes").dataset.t=1;
-  const cc=$("gCat").value;$("gCat").innerHTML='<option value="">Todas</option>'+CATS.map(c=>`<option>${esc(c)}</option>`).join("");$("gCat").value=cc;
+  const cc=$("gCat").value;$("gCat").innerHTML='<option value="">Todas</option>'+catsCon(G.map(g=>g.cat)).map(c=>`<option>${esc(c)}</option>`).join("");$("gCat").value=cc;
   const m=$("gMes").value,c=$("gCat").value,gr=$("gGru").value;
   const base=G.filter(g=>(!y||g.f.startsWith(y))&&(!m||mesDe(g.f)===m));
   const sg=k=>base.filter(g=>grupo(g.cat)===k).reduce((a,g)=>a+g.v,0);const tMP=sg("Operativo"),tF=sg("Fijo"),tO=sg("Variable"),tP=sg("Personal");
@@ -1069,7 +1085,7 @@ $("gBody").addEventListener("click",e=>{const d=e.target.closest("[data-delg]");
 function editGasto(id){
   const g=id?(D.G||[]).find(x=>x.id===id):{f:hoy(),cat:$("gCat").value||(gSub==="i"?MP_CATS[0]:CATS[MP_CATS.length]),v:"",m:"Efectivo",nota:""};if(!g)return;const meds=[...new Set([...ctas().map(c=>c.n),...(g.m&&!ctas().some(c=>c.n===g.m)?[g.m]:[])])];
   modal(`<h2>${id?"Editar gasto":"Nuevo gasto"}</h2>
-  <div class="f2"><div><label for="geF">Fecha</label><input id="geF" type="date" value="${g.f}"></div><div><label for="geC">Categoría</label><select id="geC">${CATS.map(c=>`<option ${c===g.cat?"selected":""}>${esc(c)}</option>`).join("")}</select></div></div>
+  <div class="f2"><div><label for="geF">Fecha</label><input id="geF" type="date" value="${g.f}"></div><div><label for="geC">Categoría</label><select id="geC">${catsCon([g.cat]).map(c=>`<option ${c===g.cat?"selected":""}>${esc(c)}</option>`).join("")}</select></div></div>
   <div class="f2"><div><label for="geV">Valor</label><input id="geV" class="money" type="text" inputmode="numeric" value="${g.v?miles(g.v):""}" placeholder="0"></div><div><label for="geM">Pagado desde</label><select id="geM">${meds.map(m=>`<option ${m===cuentaDe(g.m)||m===g.m?"selected":""}>${esc(m)}</option>`).join("")}</select></div></div>
   <div id="geMP" class="box" style="margin:10px 0;padding:10px 12px"><p class="mute" style="margin:0 0 6px;font-size:13px">Gasto operativo (materia prima): suma al inventario. Sale de caja, pero no se resta otra vez de la utilidad porque ya está en el costo de cada producto.</p>
   <div class="f2"><div><label for="geI">Insumo</label><select id="geI"><option value="">(sin insumo)</option>${insumos().map(i=>`<option value="${i.id}" ${i.id===g.ins?"selected":""}>${esc(i.n)} (${esc(i.u)})</option>`).join("")}</select></div><div><label for="geQ">Cantidad comprada</label><input id="geQ" inputmode="decimal" value="${g.cant||""}" placeholder="Ej: 25"></div></div>
@@ -1196,7 +1212,7 @@ function rCajaIni(){const el=$("cajaIni");if(!el)return;const K=saldosCaja();
   $("ciGo").addEventListener("click",()=>{gSub="c";go("gastos")})}
 let view="inicio";
 function render(){
-  if(!D)return;
+  if(!D)return;syncCats();
   $("dlCiu").innerHTML=[...new Set(D.C.map(c=>c.mun).filter(Boolean))].sort().map(m=>`<option value="${esc(m)}">`).join("");
   $("dlCli").innerHTML=D.C.map(c=>`<option value="${esc(c.n)}">`).join("");
   $("dlDomi").innerHTML=[...new Set(D.V.map(v=>v.domi).filter(Boolean))].map(d=>`<option value="${esc(d)}">`).join("");
@@ -1378,7 +1394,7 @@ const tit=new Set(),hdr=new Set();let nh=false;
   return {A,pct,bars,tit,hdr,yrs};
 }
 function copia(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:"application/json"}));a.download=`Honey Miel copia ${hoy()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast("Copia descargada")}
-const APPVER=13,APPFECHA="30 dic 2026";// al subir la versión, cambiar también la fecha
+const APPVER=14,APPFECHA="30 dic 2026";// al subir la versión, cambiar también la fecha
 async function importar(f){
   let h;try{h=JSON.parse(await f.text())}catch{return $("ajImpMsg").innerHTML='<p class="due">Ese archivo no se pudo leer.</p>'}
   const partes=h?.app==="honey-miel-paquete"&&Array.isArray(h.partes)?h.partes:[h];
