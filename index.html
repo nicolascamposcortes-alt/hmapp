@@ -179,7 +179,9 @@ dialog::backdrop{background:#0008}
 <div class="box"><h3 style="margin-bottom:6px">Lo más vendido <span class="per"></span> (unidades)</h3><div class="bars" id="topProd"></div></div>
 <div class="box"><div class="bar" style="margin:0 0 6px"><h3 style="flex:1">Stock vigente</h3><span class="mute" id="stTot"></span></div><div id="lowList"></div></div>
 <div class="box"><div class="bar" style="margin:0 0 6px"><h3 style="flex:1">🍯 Cliente fiel</h3><button class="btn g s" type="button" id="fielEd">Configurar</button></div><p class="mute" id="fielSub" style="font-size:13px;margin:0 0 6px"></p><div id="fielList"></div></div>
-<div class="box"><div class="bar" style="margin:0 0 6px"><h3 style="flex:1">Clientes por recuperar</h3></div><p class="mute" style="font-size:13px;margin:0 0 6px">Te compraban seguido y llevan más de 60 días sin pedir. Un mensaje a tiempo puede traer una venta.</p><div id="recList"></div></div>
+<div class="box"><div class="bar" style="margin:0 0 6px"><h3 style="flex:1">Clientes por recuperar</h3><span class="mute" id="recTot"></span></div><p class="mute" style="font-size:13px;margin:0 0 6px">Clientes que ya pasaron su ritmo normal de compra. Un mensaje a tiempo puede traer una venta.</p>
+<div class="f2" style="margin-bottom:6px"><div><label for="recTip">Clientes</label><select id="recTip"><option value="">Todos</option><option value="detal">Detal</option><option value="dist">Distribuidores</option></select></div><div><label for="recOrd">Ordenar por</label><select id="recOrd"><option value="atr">Más atrasados</option><option value="tot">Los que más te compraban</option></select></div></div>
+<div id="recRes"></div><div id="recList"></div><div id="recNo"></div></div>
 <div class="box"><h3 style="margin-bottom:6px">Mejores clientes <span class="per"></span></h3><div class="bars" id="topCli"></div></div>
 <div class="box"><h3 style="margin-bottom:6px">Cómo te pagan <span class="per"></span></h3><div class="bars" id="byPay"></div></div>
 <div class="box"><h3 style="margin-bottom:6px">Ventas por año</h3><div class="bars" id="byYear"></div></div>
@@ -567,10 +569,7 @@ function rInicio(){
   // últimas 10 ventas
   const ult=[...D.V].sort((a,b)=>b.f.localeCompare(a.f)||(b.h?0:1)-(a.h?0:1)).slice(0,10);
   $("lastList").innerHTML=ult.length?ult.map(v=>`<div class="row" data-ver="${v.id}" style="cursor:pointer"><div class="grow"><b>${esc(cli(v.cli).n)}</b><div class="mute">${pd(v.f).toLocaleDateString("es-CO",{day:"numeric",month:"short",year:"numeric"})} · ${esc(Object.entries(v.items.reduce((o,x)=>(o[x.c]=(o[x.c]||0)+x.q,o),{})).map(([c,q])=>q+" "+c).join(", "))}</div></div><b>${cop(T0(v))}</b>${pill(v)}</div>`).join(""):'<p class="empty">Aún no hay ventas.</p>';
-  // clientes por recuperar
-  const pc2={};for(const v of D.V){const o=pc2[v.cli]||(pc2[v.cli]={n:0,t:0,u:""});o.n++;o.t+=T0(v);if(v.f>o.u)o.u=v.f}
-  const rec=Object.entries(pc2).filter(([,o])=>o.n>=3&&dias(o.u)>60&&dias(o.u)<=540).sort((a,b)=>b[1].t-a[1].t).slice(0,8);
-  $("recList").innerHTML=rec.length?rec.map(([id,o])=>{const c=cli(id);const tel=(c.tel||"").replace(/\D/g,"");return `<div class="row"><div class="grow"><b>${esc(c.n)}</b><div class="mute">${o.n} compras · ${cop(o.t)} en total · última hace ${dias(o.u)} días</div></div>${tel.length>=10?`<a class="btn g s" href="https://wa.me/${tel.length===10?"57"+tel:tel}" target="_blank" rel="noopener">WhatsApp</a>`:'<span class="mute" style="font-size:12px">sin teléfono</span>'}</div>`}).join(""):'<p class="empty">Ningún cliente frecuente lleva más de 60 días sin comprar. ¡Bien!</p>';
+  rRecuperar();
 }
 function pctMargen(k){// % de margen: el del periodo, o el de los últimos 3 meses con ventas
   const vs=D.V.filter(v=>v.f.slice(0,k.length)===k);let t=vs.reduce((a,v)=>a+tot(v),0),c=vs.reduce((a,v)=>a+costo(v),0);
@@ -1219,10 +1218,10 @@ function rCajaIni(){const el=$("cajaIni");if(!el)return;const K=saldosCaja();
 /* ---------- pedir un cambio (v16) ---------- */
 const PED_LINK_DEF="https://claude.ai/code/project/chan_01SgQp5VSJAEvfvNc3toyW5V";
 const PANT={inicio:"Inicio",ventas:"Ventas",vender:"Vender",clientes:"Clientes",productos:"Stock",gastos:"Gastos"};
-function pantalla(){let p=PANT[view]||view;if(view==="gastos")p+=" > "+({g:"Gastos",c:"Caja",i:"Materia prima"}[gSub]||"");if($("dlg").open){const h=$("dlgIn").querySelector("h2");if(h&&!h.closest("#pedF"))p+=" (ventana: "+h.textContent.trim().slice(0,60)+")"}return p}
+function pantActual(){let p=PANT[view]||view;if(view==="gastos")p+=" > "+({g:"Gastos",c:"Caja",i:"Materia prima"}[gSub]||"");if($("dlg").open){const h=$("dlgIn").querySelector("h2");if(h&&!h.closest("#pedF"))p+=" (ventana: "+h.textContent.trim().slice(0,60)+")"}return p}
 const equipo=()=>/iPhone|iPad|iPod/i.test(navigator.userAgent)?"iPhone":/Android/i.test(navigator.userAgent)?"Android":"PC";
 async function copiar(t){try{await navigator.clipboard.writeText(t);return true}catch{try{const a=document.createElement("textarea");a.value=t;a.setAttribute("readonly","");a.style.position="fixed";a.style.opacity="0";document.body.append(a);a.select();a.setSelectionRange(0,t.length);const ok=document.execCommand("copy");a.remove();return ok}catch{return false}}}
-function pedirCambio(){if(!D)return;const pant=pantalla(),eq=equipo();const link=D.pedLink||PED_LINK_DEF;
+function pedirCambio(){if(!D)return;const pant=pantActual(),eq=equipo();const link=D.pedLink||PED_LINK_DEF;
   const P=(D.pedidos||[]).slice().reverse();
   modal(`<div id="pedF"><h2>Pedir un cambio</h2><p class="mute">Escribe qué encontraste o qué quieres cambiar. Al tocar el botón, la app copia el mensaje y abre el chat de Claude: ahí solo lo pegas y lo envías.</p>
   <label for="pdT">¿Qué quieres cambiar?</label><textarea id="pdT" rows="5" style="width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line)" placeholder="Ej: en Vender quiero que el domicilio se sume solo al total"></textarea>
@@ -1241,6 +1240,53 @@ function pedirCambio(){if(!D)return;const pant=pantalla(),eq=equipo();const link
     $("pdLs").addEventListener("click",()=>{const v=$("pdL").value.trim();if(!/^https:\/\//.test(v))return toast("El enlace debe empezar con https://");D.pedLink=v===PED_LINK_DEF?undefined:v;save();toast("Enlace guardado");pedirCambio()});
   })}
 $("bPed").addEventListener("click",pedirCambio);
+
+/* ---------- clientes por recuperar (v17) ---------- */
+const REC_ESPERA=35,REC_MOT=["Cerró la tienda","Se mudó","No le interesa","Otro"];
+let recMas=false;
+const recD=()=>D.rec||(D.rec={no:{},esc:{},log:[]});
+function recDatos(){const T0=v=>v.items.reduce((a,x)=>a+x.q*x.pv,0),pc={};
+  for(const v of D.V){const o=pc[v.cli]||(pc[v.cli]={n:0,t:0,u:"",fs:new Set(),pr:{}});o.n++;o.t+=T0(v);if(v.f>o.u)o.u=v.f;o.fs.add(v.f);const w=v.f>=ymd(new Date(Date.now()-730*864e5))?100:1;for(const x of v.items)if(!x.rg&&x.c&&!/sin c/i.test(x.c))o.pr[x.c]=(o.pr[x.c]||0)+x.q*w}
+  for(const [id,o] of Object.entries(pc)){const fs=[...o.fs].sort();const iv=[];for(let k=1;k<fs.length;k++)iv.push((pd(fs[k])-pd(fs[k-1]))/864e5);const ult=iv.slice(-6).sort((a,b)=>a-b);
+    o.ritmo=ult.length?Math.max(15,Math.round(ult[Math.floor(ult.length/2)])):0;o.dias=dias(o.u);o.limite=Math.max(45,Math.round(o.ritmo*1.5));o.atraso=o.dias-o.limite;
+    o.top=Object.entries(o.pr).sort((a,b)=>b[1]-a[1])[0]?.[0]||""}
+  return pc}
+function recMsg(c,o){const p=D.P.find(x=>x.c===o.top);const g=(o.top.match(/\d+/)||[])[0];const qu=p&&p.d?p.d.toLowerCase():/^MI/i.test(o.top)&&g?"miel de "+g+" g":/^PRO/i.test(o.top)?"propóleo":/^PO/i.test(o.top)?"polen":"miel";
+  const nom=(c.contacto||(c.tipo==="dist"?c.n:c.n.split(/\s+/)[0])||"").trim();
+  return `Hola${nom?", "+nom:""}, ¿cómo vas de miel? 🍯 Te puedo llevar tu ${qu}${c.tipo==="dist"?" para la tienda":""}. ¿Te lo mando esta semana?`}
+function rRecuperar(){const el=$("recList");if(!el)return;const R=recD(),pc=recDatos(),hoyS=hoy();
+  const tip=$("recTip").value,ord=$("recOrd").value;
+  const escR=id=>{const e=R.esc[id];return e&&dias(e.f)<REC_ESPERA&&!(pc[id]&&pc[id].u>e.f)};
+  let L=Object.entries(pc).filter(([id,o])=>o.n>=3&&o.ritmo&&o.atraso>0&&o.dias<=Math.max(540,o.ritmo*4)&&!R.no[id]&&!escR(id)&&(!tip||(cli(id).tipo||"detal")===tip));
+  L.sort(ord==="tot"?(a,b)=>b[1].t-a[1].t:(a,b)=>b[1].atraso/(b[1].limite||1)-a[1].atraso/(a[1].limite||1)||b[1].t-a[1].t);
+  $("recTot").textContent=L.length?L.length+" clientes":"";
+  const enEsp=Object.keys(R.esc).filter(escR).length;
+  // resultado: clientes que compraron después de un mensaje (dentro de 60 días)
+  const rs={};for(const x of (R.log||[])){const vs=D.V.filter(v=>v.cli===x.cli&&v.f>=x.f&&dias(v.f)>=0&&(pd(v.f)-pd(x.f))/864e5<=60);if(vs.length){const o=rs[x.cli]||(rs[x.cli]={t:0,ids:new Set()});for(const v of vs)if(!o.ids.has(v.id)){o.ids.add(v.id);o.t+=v.items.reduce((a,i)=>a+i.q*i.pv,0)}}}
+  const nR=Object.keys(rs).length,tR=Object.values(rs).reduce((a,o)=>a+o.t,0),nE=new Set((R.log||[]).map(x=>x.cli)).size;
+  $("recRes").innerHTML=nE?`<p style="margin:0 0 8px;font-size:14px">📈 Les has escrito a <b>${nE}</b> cliente${nE>1?"s":""}: <b>${nR}</b> volvieron a comprar, por <b>${cop(tR)}</b>.${enEsp?` <span class="mute">${enEsp} en espera (no salen por ${REC_ESPERA} días).</span>`:""}</p>`:(enEsp?`<p class="mute" style="font-size:13px">${enEsp} en espera.</p>`:"");
+  const ver=recMas?L.slice(0,40):L.slice(0,8);
+  el.innerHTML=ver.length?ver.map(([id,o])=>{const c=cli(id);const tel=(c.tel||"").replace(/\D/g,"");const wa=tel.length>=10?`https://wa.me/${tel.length===10?"57"+tel:tel}?text=${encodeURIComponent(recMsg(c,o))}`:"";
+    return `<div class="row" data-rc="${id}" style="flex-wrap:wrap"><div class="grow" style="min-width:60%"><b>${esc(c.n)}</b>${c.tipo==="dist"?' <span class="mute">distrib.</span>':""}<div class="mute">Compra cada ~${o.ritmo} días · última hace <b style="color:#c2410c">${o.dias} días</b> · ${o.n} compras, ${cop(o.t)}${o.top?" · suele llevar "+esc(o.top):""}</div></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${wa?`<a class="btn h s" href="${wa}" target="_blank" rel="noopener" data-rwa>WhatsApp</a>`:'<span class="mute" style="font-size:12px;align-self:center">sin teléfono</span>'}<button class="btn g s" type="button" data-resc>Ya le escribí</button><button class="btn g s" type="button" data-rno>No recuperar</button></div></div>`}).join("")+(L.length>8?`<button class="btn g s" type="button" id="recMas" style="margin-top:8px">${recMas?"Ver menos":"Ver los "+L.length}</button>`:"")
+    :'<p class="empty">Nadie está atrasado según su ritmo de compra. ¡Bien!</p>';
+  $("recMas")?.addEventListener("click",()=>{recMas=!recMas;rRecuperar()});
+  const no=Object.entries(R.no).filter(([id])=>D.C.some(c=>c.id===id));
+  $("recNo").innerHTML=no.length?`<details style="margin-top:10px"><summary class="mute" style="font-size:13px">No recuperar (${no.length})</summary>${no.map(([id,x])=>`<div class="row" data-rc="${id}"><div class="grow"><b>${esc(cli(id).n)}</b><div class="mute">${esc(x.m)}${x.nota?" · "+esc(x.nota):""} · desde ${fCorta(x.f)} ${x.f.slice(0,4)}</div></div><button class="btn g s" type="button" data-rsi>Volver a la lista</button></div>`).join("")}</details>`:"";
+  $("recNo").insertAdjacentHTML("beforeend",'<p class="mute" style="font-size:12px;margin-top:6px">El ritmo es aproximado: muchas ventas antiguas solo tienen el mes.</p>');
+}
+function marcarEscrito(id){const R=recD();R.esc[id]={f:hoy()};(R.log||(R.log=[])).push({cli:id,f:hoy()});save();rRecuperar();toast(`Listo: ${cli(id).n} sale de la lista por ${REC_ESPERA} días`)}
+["recTip","recOrd"].forEach(i=>$(i).addEventListener("input",()=>{recMas=false;rRecuperar()}));
+$("recList").addEventListener("click",e=>{const r=e.target.closest("[data-rc]");if(!r)return;const id=r.dataset.rc;
+  if(e.target.closest("[data-rwa]")){setTimeout(()=>{const b=r.querySelector("[data-resc]");if(b){b.className="btn h s";b.textContent="✓ Ya le escribí"}},400);return}
+  if(e.target.closest("[data-resc]"))return marcarEscrito(id);
+  if(e.target.closest("[data-rno]"))return noRecuperar(id)});
+$("recNo").addEventListener("click",e=>{const b=e.target.closest("[data-rsi]");if(!b)return;const id=b.closest("[data-rc]").dataset.rc;delete recD().no[id];save();rRecuperar();toast("Volvió a la lista")});
+function noRecuperar(id){const c=cli(id);
+  modal(`<h2>No recuperar a ${esc(c.n)}</h2><p class="mute">Sale del cuadro, pero sus ventas y datos se conservan. Puedes devolverlo a la lista cuando quieras.</p>
+  <label for="nrM">Motivo</label><select id="nrM">${REC_MOT.map(m=>`<option>${m}</option>`).join("")}</select><label for="nrN">Nota (opcional)</label><input id="nrN" placeholder="Ej: cerró en marzo">
+  <div class="acts"><button class="btn g" type="button" data-close>Cancelar</button><button class="btn h" type="button" id="nrOk">Guardar</button></div>`,()=>{
+    $("nrOk").addEventListener("click",()=>{recD().no[id]={m:$("nrM").value,nota:$("nrN").value.trim()||undefined,f:hoy()};save();cerrar();toast(`${c.n} ya no saldrá en Clientes por recuperar`)})})}
 let view="inicio";
 function render(){
   if(!D)return;syncCats();nuTransf(D);$("bPed").hidden=false;
@@ -1425,7 +1471,7 @@ const tit=new Set(),hdr=new Set();let nh=false;
   return {A,pct,bars,tit,hdr,yrs};
 }
 function copia(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:"application/json"}));a.download=`Honey Miel copia ${hoy()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast("Copia descargada")}
-const APPVER=16,APPFECHA="30 dic 2026";// al subir la versión, cambiar también la fecha
+const APPVER=17,APPFECHA="30 dic 2026";// al subir la versión, cambiar también la fecha
 async function importar(f){
   let h;try{h=JSON.parse(await f.text())}catch{return $("ajImpMsg").innerHTML='<p class="due">Ese archivo no se pudo leer.</p>'}
   const partes=h?.app==="honey-miel-paquete"&&Array.isArray(h.partes)?h.partes:[h];
