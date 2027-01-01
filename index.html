@@ -525,19 +525,17 @@ function rInicio(){
   const its=v=>fp?v.items.filter(x=>x.c===fp):v.items;
   const tot=v=>its(v).reduce((a,x)=>a+x.q*x.pv,0),costo=v=>its(v).reduce((a,x)=>a+x.q*x.cv,0);
   const anual=!m,k=anual?y:y+"-"+m;const en=f=>anual?f.slice(0,4)===y:f.slice(0,7)===k;
-  const pk=anual?String(+y-1):ymd(new Date(+y,+m-2,1)).slice(0,7);const enP=f=>f.startsWith(pk);
-  const nomP=anual?`${y}`:`${MESES[+m-1]}${y!==hk.slice(0,4)?" "+y:""}`;const nomPrev=anual?pk:MESES[(+m+10)%12].toLowerCase();
+  const nomP=anual?`${y}`:`${MESES[+m-1]}${y!==hk.slice(0,4)?" "+y:""}`;
   const actual=anual?y===hk.slice(0,4):k===hk;
   const VF=D.V.filter(okV);
   const fdesc=[fp&&`producto ${fp}`,ft&&(ft==="dist"?"distribuidores":"clientes detal"),fc&&(fc==="-"?"sin ciudad":fc),fg&&(fg==="-"?"ventas sin pago":`pagos en ${fg}`)].filter(Boolean);
   $("iNota").hidden=!filt;$("iNota").textContent=filt?`Viendo solo: ${fdesc.join(" · ")}. Los gastos no se reparten así, por eso no muestro utilidad con estos filtros.`:"";
-  const vm=VF.filter(v=>en(v.f)),vp=VF.filter(v=>enP(v.f));
-  const s=a=>a.reduce((x,v)=>x+tot(v),0);const vt=s(vm),pt=s(vp),mg=vt-vm.reduce((x,v)=>x+costo(v),0);
+  const vm=VF.filter(v=>en(v.f));
+  const s=a=>a.reduce((x,v)=>x+tot(v),0);const vt=s(vm),mg=vt-vm.reduce((x,v)=>x+costo(v),0);
   const deu=deudores();const debe=deu.reduce((a,o)=>a+o.s,0);
   const und=vm.reduce((a,v)=>a+its(v).reduce((b,x)=>b+x.q,0),0);
   $("hTitle").textContent=actual&&!filt?`${nomP}: ${cop(vt)} vendidos y ${cop(debe)} por cobrar`:`${nomP}: ${cop(vt)} vendidos`;
-  const dif=pt?Math.round((vt-pt)/pt*100):null;
-  $("hSub").textContent=`${vm.length} ventas ${anual?"en el año":"en el mes"}, frente a ${cop(pt)} en ${nomPrev}${dif!=null?` (${dif>=0?"+":""}${dif}%)`:""}. ${deu.length} clientes te deben hoy.`;
+  const nv=`${vm.length} venta${vm.length===1?"":"s"} ${anual?"en el año":"en el mes"}.`;$("hSub").textContent=nv;
   const gm=(D.G||[]).filter(g=>en(g.f)&&resta(g.cat)).reduce((a,g)=>a+g.v,0),gpr=(D.G||[]).filter(g=>en(g.f)&&esPer(g.cat)).reduce((a,g)=>a+g.v,0);const per=anual?"del año":"del mes";
   $("kpis").innerHTML=[
     [cop(vt),"Ventas "+per],[cop(mg),`Margen ${per} (${vt?Math.round(mg/vt*100):0}%)`],
@@ -545,8 +543,8 @@ function rInicio(){
     [cop(debe),`Por cobrar hoy, ${deu.length} clientes`,"due"]
   ].map(([b,t,c])=>`<div class="kpi ${c||""}"><b>${b}</b><span>${t}</span></div>`).join("");
   for(const e of document.querySelectorAll("#inicio .per"))e.textContent=anual?`en ${y}`:`en ${MESES[+m-1].toLowerCase()}`;
-  if(filt){$("metaBox").innerHTML='<h3>Meta: no ir en pérdida</h3><p class="mute" style="margin-top:8px">Quita los filtros de producto, cliente, ciudad o pago para ver la meta, porque los gastos son de todo el negocio.</p><button class="btn g s" type="button" id="metaClr">Quitar filtros</button>';$("metaClr").addEventListener("click",limpiarInF)}else
-  rMeta({anual,y,m,k,vt,mg,gm,actual,nomP});
+  if(filt){$("metaBox").innerHTML='<h3>Cuánto falta</h3><p class="mute" style="margin-top:8px">Quita los filtros de producto, cliente, ciudad o pago para ver la meta, porque los gastos son de todo el negocio.</p><button class="btn g s" type="button" id="metaClr">Quitar filtros</button>';$("metaClr").addEventListener("click",limpiarInF)}else
+  $("hSub").innerHTML=rMeta({anual,y,m,k,vt,mg,gm,actual,nomP})+" "+nv;
   $("dueTot").textContent=cop(debe);
   $("dueList").innerHTML=deu.length?deu.slice(0,6).map(o=>`<div class="row"><div class="grow"><b>${esc(cli(o.id).n)}</b><div class="mute">${o.n} venta${o.n>1?"s":""} · la más antigua hace ${dias(o.old)} días</div></div><b class="due">${cop(o.s)}</b><button class="btn s" data-pay="${o.id}" type="button">Cobrar</button></div>`).join(""):'<p class="empty">Nadie te debe. ¡Bien!</p>';
   const ms=[];if(anual)for(let i=1;i<=12;i++)ms.push(y+"-"+String(i).padStart(2,"0"));else for(let i=5;i>=0;i--)ms.push(ymd(new Date(+y,+m-1-i,1)).slice(0,7));
@@ -580,22 +578,30 @@ function rMeta({anual,y,m,k,vt,mg,gm,actual,nomP}){
   const hk=mesDe(hoy());const esp=meses.reduce((a,x)=>a+(+metaDe(x).gf||0),0);const mvMeta=meses.reduce((a,x)=>a+(+metaDe(x).mv||0),0);
   const vMes=x=>D.V.filter(v=>mesDe(v.f)===x).reduce((a,v)=>a+tot(v),0);const vtM=meses.filter(x=>+metaDe(x).mv).reduce((a,x)=>a+vMes(x),0);const gMes=x=>(D.G||[]).filter(g=>mesDe(g.f)===x&&resta(g.cat)).reduce((a,g)=>a+g.v,0);
   const cubrir=meses.reduce((a,x)=>a+(presDe(x)?gastosMes(x).total:Math.max(gMes(x),+metaDe(x).gf||0)),0);const presT=meses.reduce((a,x)=>a+(presDe(x)?gastosMes(x).presT:0),0);const prevT=meses.reduce((a,x)=>a+(presDe(x)?gastosMes(x).prev:0),0);const p=pctMargen(k);const eq=Math.ceil(cubrir/p/1000)*1000;
-  const falta=Math.max(0,eq-vt);const av=eq?Math.min(100,vt/eq*100):0;const gan=mg-cubrir;
-  let ritmo="";if(actual&&!anual&&falta>0){const d=pd(hoy());const fin=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();const quedan=fin-d.getDate()+1;ritmo=` Son unos <b>${cop(Math.ceil(falta/quedan/1000)*1000)} por día</b> en los ${quedan} días que quedan.`}
+  const falta=Math.max(0,eq-vt);const gan=mg-cubrir;
+  let ritmo="";if(actual&&!anual&&falta>0){const d=pd(hoy());const fin=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();const quedan=fin-d.getDate()+1;ritmo=`Son unos <b>${cop(Math.ceil(falta/quedan/1000)*1000)} por día</b> en los ${quedan} días que quedan.`}
   const prom=(()=>{const d=new Date(+y,(+m||12)-1,1);const ks=[1,2,3].map(i=>ymd(new Date(d.getFullYear(),d.getMonth()-i,1)).slice(0,7));const t=ks.map(x=>(D.G||[]).filter(g=>mesDe(g.f)===x&&resta(g.cat)).reduce((a,g)=>a+g.v,0)).filter(Boolean);return t.length?Math.round(t.reduce((a,b)=>a+b,0)/t.length/1000)*1000:0})();
   let msg;if(!cubrir)msg=`<p class="mute" style="margin:8px 0">Escribe cuánto esperas gastar ${anual?"cada mes":"este mes"} (arriendo, salario, planilla, etc.) y te digo cuánto tienes que vender para no perder.${prom?` Tus gastos de los últimos meses fueron de unos <b>${cop(prom)}</b> al mes.`:""}</p>`;
-  else if(falta>0)msg=`<p class="big bad">Te faltan ${cop(falta)} en ventas</p><p class="mute">para cubrir los gastos ${anual?"del año":"del mes"}.${ritmo}</p>`;
-  else msg=`<p class="big ok2">¡Gastos cubiertos!</p><p class="mute">Ya vendiste lo necesario. Te quedan unos <b>${cop(gan)}</b> de ganancia ${anual?"en el año":"este mes"}.</p>`;
-  $("metaBox").innerHTML=`<div class="bar" style="margin:0"><h3 style="flex:1">Meta: no ir en pérdida · ${esc(nomP)}</h3><button class="btn g s" type="button" id="metaEd">Editar metas</button></div>${msg}
-   ${cubrir?`<div class="prog${falta?"":" done"}" role="progressbar" aria-valuenow="${Math.round(av)}" aria-valuemin="0" aria-valuemax="100" aria-label="Avance hacia cubrir gastos"><i style="width:${av.toFixed(1)}%"></i></div><div class="mute" style="display:flex;justify-content:space-between;font-size:13px"><span>Vendido ${cop(vt)}</span><span>Necesitas ${cop(eq)}</span></div>`:""}
+  else msg=avance("Cubrir los gastos",falta,vt,eq,falta>0?ritmo:`Te quedan unos <b>${cop(gan)}</b> de ganancia ${anual?"en el año":"este mes"}.`,"¡Gastos cubiertos!");
+  const faltaMv=Math.max(0,mvMeta-vtM);
+  if(mvMeta)msg+=avance(anual?"Meta de ventas (meses con meta)":"Meta de ventas",faltaMv,vtM,mvMeta,"","¡Meta cumplida!");
+  else if(cubrir)msg+='<p class="mute" style="font-size:13px;margin:10px 0 0">Si quieres, escribe también una meta de ventas en "Editar metas".</p>';
+  $("metaBox").innerHTML=`<div class="bar" style="margin:0"><h3 style="flex:1">Cuánto falta · ${esc(nomP)}</h3><button class="btn g s" type="button" id="metaEd">Editar metas</button></div>${msg}
+   ${cubrir?`<details style="margin-top:12px"><summary class="mute" style="font-size:13px">Ver cómo se calcula</summary>
    <div class="mr"><div><span>Gastos del negocio por cubrir</span><b>${cop(cubrir)}</b></div><div class="sub"><span>Registrados en Gastos</span><span>${cop(gm)}</span></div>${presT?`<div class="sub"><span>Presupuesto fijo</span><span>${cop(presT)}</span></div><div class="sub"><span>Del presupuesto, aún sin registrar</span><span>${cop(prevT)}</span></div>`:`<div class="sub"><span>Esperados (tu meta)</span><span>${esp?cop(esp):"sin escribir"}</span></div>`}
    ${(()=>{const pr=meses.reduce((a,x)=>a+(presDe(x)?gastosMes(x).per:(D.G||[]).filter(g=>mesDe(g.f)===x&&esPer(g.cat)).reduce((b,g)=>b+g.v,0)),0);return pr?`<div class="sub"><span>Con tus retiros personales (${cop(pr)}) necesitas vender</span><span>${cop(Math.ceil((cubrir+pr)/p/1000)*1000)}</span></div>`:""})()}
-   <div><span>De cada $100 que vendes te quedan</span><b>$${Math.round(p*100)}</b></div>
-   ${mvMeta?`<div><span>Meta de ventas${anual?" (meses con meta)":""}</span><b>${Math.round(vtM/mvMeta*100)}%</b></div><div class="sub"><span>Vendido ${cop(vtM)}</span><span>Meta ${cop(mvMeta)}</span></div>`:""}</div>
-   ${mvMeta?`<div class="prog${vtM>=mvMeta?" done":""}" aria-label="Avance meta de ventas"><i style="width:${Math.min(100,vtM/mvMeta*100).toFixed(1)}%"></i></div>`:""}
-   <p class="mute" style="font-size:12.5px;margin-top:8px">Las ventas necesarias se calculan así: gastos por cubrir ÷ lo que te queda de cada venta después del costo del producto.</p>`;
+   <div><span>De cada $100 que vendes te quedan</span><b>$${Math.round(p*100)}</b></div></div>
+   <p class="mute" style="font-size:12.5px;margin-top:8px">Las ventas necesarias se calculan así: gastos por cubrir ÷ lo que te queda de cada venta después del costo del producto.</p></details>`:""}`;
   $("metaEd").addEventListener("click",()=>editMetas(anual?hk:k,prom));
+  // frase del encabezado
+  const te=actual?"Te faltan":"Faltaron",A=[];
+  if(cubrir&&falta)A.push(`<b>${cop(falta)}</b> en ventas para cubrir los gastos`);if(mvMeta&&faltaMv)A.push(`<b>${cop(faltaMv)}</b> para la meta de ventas`);
+  const ok=cubrir&&!falta?(mvMeta&&!faltaMv?"¡Gastos cubiertos y meta cumplida!":"¡Gastos cubiertos!"):mvMeta&&!faltaMv?"¡Meta de ventas cumplida!":"";
+  return [ok,A.length?`${te} ${A.join(" y ")}.`:""].filter(Boolean).join(" ");
 }
+function avance(tit,falta,va,meta,nota,listo){const pc=Math.min(100,va/meta*100);
+  return `<div style="margin-top:12px"><div class="mute" style="font-size:13px">${tit}</div><p class="big ${falta?"bad":"ok2"}" style="margin-top:2px">${falta?`Faltan ${cop(falta)}`:listo}</p>
+   <div class="prog${falta?"":" done"}" role="progressbar" aria-valuenow="${Math.round(pc)}" aria-valuemin="0" aria-valuemax="100" aria-label="${tit}"><i style="width:${pc.toFixed(1)}%"></i></div><div class="mute" style="display:flex;justify-content:space-between;font-size:13px"><span>Vendido ${cop(va)}</span><span>Necesitas ${cop(meta)}</span></div>${nota?`<p class="mute" style="margin:6px 0 0">${nota}</p>`:""}</div>`}
 function editMetas(k,prom){
   const v=metaDe(k),nm=MESES[+k.slice(5)-1]+" "+k.slice(0,4);
   modal(`<h2>Metas de ${nm}</h2><form id="fMeta">
@@ -1477,7 +1483,7 @@ const tit=new Set(),hdr=new Set();let nh=false;
   return {A,pct,bars,tit,hdr,yrs};
 }
 function copia(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(D)],{type:"application/json"}));a.download=`Honey Miel copia ${hoy()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast("Copia descargada")}
-const APPVER=18,APPFECHA="30 dic 2026";// al subir la versión, cambiar también la fecha
+const APPVER=19,APPFECHA="1 ene 2027";// al subir la versión, cambiar también la fecha
 async function importar(f){
   let h;try{h=JSON.parse(await f.text())}catch{return $("ajImpMsg").innerHTML='<p class="due">Ese archivo no se pudo leer.</p>'}
   const partes=h?.app==="honey-miel-paquete"&&Array.isArray(h.partes)?h.partes:[h];
